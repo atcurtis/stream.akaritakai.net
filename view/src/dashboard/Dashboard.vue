@@ -35,6 +35,7 @@
           <b-tab title="Scheduling">
             <b-tabs>
               <b-tab title="Status">
+                <quartz-status/>
               </b-tab>
               <b-tab title="Variables">
               </b-tab>
@@ -95,6 +96,11 @@
     /* webpackPrefetch: true */
     './EmojiTool.vue');
 
+  const QuartzStatus = () => import(
+    /* webpackChunkName: "quartzStatus" */
+    /* webpackPrefetch: true */
+    './QuartzStatus.vue');
+
   const ServerLog = () => import(
     /* webpackChunkName: "serverLog" */
     /* webpackPrefetch: true */
@@ -111,6 +117,7 @@
       StreamViewers,
       ChatLog,
       EmojiTool,
+      QuartzStatus,
       ServerLog
     },
     data() {

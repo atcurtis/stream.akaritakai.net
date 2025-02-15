@@ -41,10 +41,7 @@ public class JobsHandler extends AbstractHandler<ListJobsRequest> {
                     : GroupMatcher.jobGroupStartsWith(groupPrefix))) {
                 JobDetail jobDetail = _scheduler.getJobDetail(jobKey);
                 jobs.add(JobEntry.builder()
-                        .key(KeyEntry.builder()
-                                .name(jobDetail.getKey().getName())
-                                .group(jobDetail.getKey().getGroup())
-                                .build())
+                        .key(KeyEntry.fromJobKey(jobDetail.getKey()))
                         .clazz(jobDetail.getJobClass().getName())
                         .jobDataMap(QuartzUtils.mapOf(jobDetail.getJobDataMap()))
                         .description(jobDetail.getDescription())

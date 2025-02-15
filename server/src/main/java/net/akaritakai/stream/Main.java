@@ -43,6 +43,7 @@ import net.sourceforge.argparse4j.inf.ArgumentParserException;
 import net.sourceforge.argparse4j.inf.Namespace;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
+import org.quartz.utils.DBConnectionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,6 +55,7 @@ import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.net.MalformedURLException;
 import java.nio.channels.ClosedChannelException;
+import java.sql.Connection;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -202,7 +204,9 @@ public class Main {
         LOG.info("ScriptEngine: {}", scriptEngine);
         startTimer.touch("ScriptEngine: {}", scriptEngine);
 
-        Scheduler scheduler = SetupScheduler.createFactory().getScheduler();
+        SetupScheduler setupScheduler = new SetupScheduler();
+        Scheduler scheduler = setupScheduler.createFactory().getScheduler();
+        setupScheduler.initialize(scheduler);
         Utils.set(scheduler, Config.KEY, config);
         startTimer.touch("scheduler created");
         shutdownActions.add(scheduler::shutdown);
@@ -278,11 +282,19 @@ public class Main {
 
         registerPostApiHandler("/quartz/status", new StatusHandler(scheduler, auth));
         registerPostApiHandler("/quartz/standby", new StandbyHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/start", new StartHandler(scheduler, auth));
         registerPostApiHandler("/quartz/pauseAll", new PauseAllHandler(scheduler, auth));
         registerPostApiHandler("/quartz/resumeAll", new ResumeAllHandler(scheduler, auth));
-
+        registerPostApiHandler("/quartz/current", new ExecutingJobHandler(scheduler, auth));
         registerPostApiHandler("/quartz/jobs", new JobsHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/job/create", new CreateJobHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/job/delete", new DeleteJobsHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/job/interrupt", new InterruptJobHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/job/pause", new PauseJobHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/job/reset", new ResetJobHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/job/trigger", new TriggerJobHandler(scheduler, auth));
         registerPostApiHandler("/quartz/triggers", new TriggersHandler(scheduler, auth));
+        registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(scheduler, auth));
 
         registerGetHandler("/health", new HealthCheckHandler());
         registerGetHandler("/time", new TimeHandler());
@@ -325,9 +337,6 @@ public class Main {
                     .setEnableRangeSupport(true))
                     .ifPresent(router::handler);
         }
-
-        startTimer.touch("SetupScheduler");
-        SetupScheduler.setup(scheduler);
 
         Promise<Void> startHttp = Promise.promise();
         Promise<Void> startHttps = Promise.promise();
@@ -379,6 +388,16 @@ public class Main {
                     startTimer.touch("Ports bound");
                     try {
                         scheduler.start();
+                        try (Connection conn = DBConnectionManager.getInstance().getConnection("myDS")) {
+                            setupScheduler.testConnection(conn);
+                        } catch (Exception ex) {
+                            shutdown.completeExceptionally(ex);
+                            return;
+                        }
+
+                        startTimer.touch("SetupScheduler");
+                        setupScheduler.setup(scheduler);
+
                         Utils.triggerIfExists(scheduler, "start");
                     } catch (SchedulerException e) {
                         shutdown.completeExceptionally(e);

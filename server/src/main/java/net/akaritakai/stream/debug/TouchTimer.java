@@ -14,7 +14,7 @@ import java.util.function.*;
 public class TouchTimer implements StringBuilderFormattable {
 
     public static final String KEY = "TouchTimer";
-    private static final ThreadLocal<TouchTimer> LOCAL = new ThreadLocal<>();
+    static final ThreadLocal<TouchTimer> LOCAL = new ThreadLocal<>();
 
     public static Optional<TouchTimer> current() {
         return Optional.ofNullable(LOCAL.get());

@@ -38,14 +38,8 @@ public class TriggersHandler extends AbstractHandler<ListTriggersRequest> {
                     : GroupMatcher.triggerGroupStartsWith(groupPrefix))) {
                 Trigger trigger = _scheduler.getTrigger(triggerKey);
                 triggers.add(TriggerEntry.builder()
-                        .key(KeyEntry.builder()
-                                .name(trigger.getKey().getName())
-                                .group(trigger.getKey().getGroup())
-                                .build())
-                        .job(KeyEntry.builder()
-                                .name(trigger.getJobKey().getName())
-                                .group(trigger.getJobKey().getName())
-                                .build())
+                        .key(KeyEntry.fromTriggerKey(trigger.getKey()))
+                        .job(KeyEntry.fromJobKey(trigger.getJobKey()))
                         .jobDataMap(QuartzUtils.mapOf(trigger.getJobDataMap()))
                         .description(trigger.getDescription())
                         .calendar(trigger.getCalendarName())

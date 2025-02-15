@@ -5,14 +5,24 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 
 public class InitDB {
-    public static void main(String[] args) throws Exception{
+    public static void main(String[] args) throws Exception {
         // create a database connection
-        Connection connection = DriverManager.getConnection("jdbc:sqlite:scheduler.db");
-        Statement statement = connection.createStatement();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:scheduler.db")) {
+            initialize(connection);
+        }
+    }
+
+    public static void initialize(Connection connection) throws Exception {
+        try (Statement statement = connection.createStatement()) {
+            initialize(statement);
+        }
+    }
+
+    private static void initialize(Statement statement) throws Exception {
         statement.setQueryTimeout(30);  // set timeout to 30 sec.
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_JOB_DETAILS\n" +
+                "CREATE TABLE QRTZ_JOB_DETAILS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    JOB_NAME  VARCHAR(200) NOT NULL,\n" +
@@ -52,7 +62,7 @@ public class InitDB {
                         ")");
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_SIMPLE_TRIGGERS\n" +
+                "CREATE TABLE QRTZ_SIMPLE_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    TRIGGER_NAME VARCHAR(200) NOT NULL,\n" +
@@ -66,7 +76,7 @@ public class InitDB {
                         ")");
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_CRON_TRIGGERS\n" +
+                "CREATE TABLE QRTZ_CRON_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    TRIGGER_NAME VARCHAR(200) NOT NULL,\n" +
@@ -80,28 +90,28 @@ public class InitDB {
 
         statement.executeUpdate(
                 "CREATE TABLE QRTZ_SIMPROP_TRIGGERS\n" +
-                "  (          \n" +
-                "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
-                "    TRIGGER_NAME VARCHAR(200) NOT NULL,\n" +
-                "    TRIGGER_GROUP VARCHAR(200) NOT NULL,\n" +
-                "    STR_PROP_1 VARCHAR(512) NULL,\n" +
-                "    STR_PROP_2 VARCHAR(512) NULL,\n" +
-                "    STR_PROP_3 VARCHAR(512) NULL,\n" +
-                "    INT_PROP_1 INT NULL,\n" +
-                "    INT_PROP_2 INT NULL,\n" +
-                "    LONG_PROP_1 BIGINT NULL,\n" +
-                "    LONG_PROP_2 BIGINT NULL,\n" +
-                "    DEC_PROP_1 NUMERIC(13,4) NULL,\n" +
-                "    DEC_PROP_2 NUMERIC(13,4) NULL,\n" +
-                "    BOOL_PROP_1 VARCHAR(1) NULL,\n" +
-                "    BOOL_PROP_2 VARCHAR(1) NULL,\n" +
-                "    PRIMARY KEY (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP),\n" +
-                "    FOREIGN KEY (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP) \n" +
-                "    REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)\n" +
-                ")");
+                        "  (          \n" +
+                        "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
+                        "    TRIGGER_NAME VARCHAR(200) NOT NULL,\n" +
+                        "    TRIGGER_GROUP VARCHAR(200) NOT NULL,\n" +
+                        "    STR_PROP_1 VARCHAR(512) NULL,\n" +
+                        "    STR_PROP_2 VARCHAR(512) NULL,\n" +
+                        "    STR_PROP_3 VARCHAR(512) NULL,\n" +
+                        "    INT_PROP_1 INT NULL,\n" +
+                        "    INT_PROP_2 INT NULL,\n" +
+                        "    LONG_PROP_1 BIGINT NULL,\n" +
+                        "    LONG_PROP_2 BIGINT NULL,\n" +
+                        "    DEC_PROP_1 NUMERIC(13,4) NULL,\n" +
+                        "    DEC_PROP_2 NUMERIC(13,4) NULL,\n" +
+                        "    BOOL_PROP_1 VARCHAR(1) NULL,\n" +
+                        "    BOOL_PROP_2 VARCHAR(1) NULL,\n" +
+                        "    PRIMARY KEY (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP),\n" +
+                        "    FOREIGN KEY (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP) \n" +
+                        "    REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)\n" +
+                        ")");
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_BLOB_TRIGGERS\n" +
+                "CREATE TABLE QRTZ_BLOB_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    TRIGGER_NAME VARCHAR(200) NOT NULL,\n" +
@@ -113,7 +123,7 @@ public class InitDB {
                         ")");
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_CALENDARS\n" +
+                "CREATE TABLE QRTZ_CALENDARS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    CALENDAR_NAME  VARCHAR(200) NOT NULL,\n" +
@@ -122,7 +132,7 @@ public class InitDB {
                         ")");
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_PAUSED_TRIGGER_GRPS\n" +
+                "CREATE TABLE QRTZ_PAUSED_TRIGGER_GRPS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    TRIGGER_GROUP  VARCHAR(200) NOT NULL, \n" +
@@ -149,7 +159,7 @@ public class InitDB {
                         ")");
 
         statement.executeUpdate(
-                        "CREATE TABLE QRTZ_SCHEDULER_STATE\n" +
+                "CREATE TABLE QRTZ_SCHEDULER_STATE\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
                         "    INSTANCE_NAME VARCHAR(200) NOT NULL,\n" +
@@ -166,6 +176,5 @@ public class InitDB {
                 "    PRIMARY KEY (SCHED_NAME,LOCK_NAME)\n" +
                 ")");
 
-        connection.close();
     }
 }
