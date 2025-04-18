@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import io.vertx.core.*;
 import net.akaritakai.stream.config.ConfigData;
+import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.models.stream.StreamEntry;
 
 import org.slf4j.Logger;
@@ -24,9 +25,10 @@ public class FakeAwsS3Client extends AwsS3Client {
   private static final Logger LOG = LoggerFactory.getLogger(FakeAwsS3Client.class);
   private final Path _mediaRootPath;
 
-  public FakeAwsS3Client(Vertx vertx, ConfigData config) {
-    super(vertx, config);
+  public FakeAwsS3Client(Vertx vertx, ConfigData config, TouchTimer startTimer) {
+    super(vertx, config, startTimer);
     _mediaRootPath = Paths.get(config.getMediaRootDir());
+    startTimer.touch("Media dir: {}", _mediaRootPath);
   }
 
   @Override

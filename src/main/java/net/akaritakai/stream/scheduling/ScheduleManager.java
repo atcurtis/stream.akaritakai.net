@@ -41,7 +41,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
 
     public ScheduleManager(TouchTimer timer) throws Exception {
         _scheduler = createFactory().getScheduler();
-        timer.touch("scheduler created");
+        timer.touch("Scheduler created: {}", _scheduler);
     }
 
     public static SchedulerFactory createFactory() throws Exception {

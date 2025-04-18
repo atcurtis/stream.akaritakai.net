@@ -1,5 +1,7 @@
 package net.akaritakai.stream.streamer;
 
+import java.io.IOException;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -19,6 +21,7 @@ import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.client.AwsS3Client;
 import net.akaritakai.stream.client.FakeAwsS3Client;
 import net.akaritakai.stream.config.ConfigData;
+import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.exception.StreamStateConflictException;
 import net.akaritakai.stream.handler.RouterHelper;
 import net.akaritakai.stream.handler.stream.*;
@@ -50,17 +53,19 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   private final AwsS3Client _client;
   private final String _livePlaylistUrl;
   private final AtomicReference<StreamState> _state = new AtomicReference<>(StreamState.OFFLINE);
+  private Dreamer _dreamer;
 
   private final AtomicInteger _sequenceNumber = new AtomicInteger();
 
-  public Streamer(Vertx vertx, ConfigData config) {
+  public Streamer(Vertx vertx, ConfigData config, TouchTimer startTimer) {
     _vertx = vertx;
     if (config.isDevelopment() || !config.isAwsDirectory()) {
-      _client = new FakeAwsS3Client(vertx, config);
+      _client = new FakeAwsS3Client(vertx, config, startTimer);
     } else {
-      _client = new AwsS3Client(vertx, config);
+      _client = new AwsS3Client(vertx, config, startTimer);
     }
     _livePlaylistUrl = config.getLivePlaylistUrl();
+    startTimer.touch("Streamer created");
   }
 
   public static void register(Vertx vertx, RouterHelper router, CheckAuth auth, ObjectName streamerName) {
@@ -86,27 +91,38 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   }
 
   @Override
-  public void startStream(@Nonnull StreamStartRequest request) {
-    LOG.info("Got request to start the stream: {}", request);
+  public void startStream(@Nonnull StreamStartRequest request) throws IOException, URISyntaxException {
+    LOG.info("Got request to start the stream: {}", Objects.requireNonNull(request));
     // Ensure that the stream is not already running
     StreamState state = _state.get();
     if (state == null || state.getStatus() != StreamStateType.OFFLINE) {
       LOG.warn("Can't start the stream: the stream is already running");
       throw new StreamStateConflictException("The stream is already running");
     }
-
-    // Use the request provided delay or none at all
-    Duration delay = Optional.ofNullable(request.getDelay()).orElse(Duration.ZERO);
-    LOG.info("delay={}", delay);
-    // We use the provided start time + delay, or now + delay
-    Instant startTime = Optional.ofNullable(request.getStartAt()).orElse(Instant.now()).plus(delay);
-
     StreamMetadata metadata = CompletableFuture
             .completedFuture(request.getName())
             .thenApply(_client::getMetadata)
             .thenApply(Future::toCompletionStage)
             .thenCompose(Function.identity())
             .join();
+
+    _dreamer = !metadata.isLive() ? new Dreamer(_vertx, metadata.getName(), metadata.getPlaylist()) : null;
+
+    // Use the request provided delay or none at all
+    Duration delay = Optional.ofNullable(request.getDelay()).orElse(Duration.ZERO);
+    LOG.info("delay={}", delay);
+
+    // Use the request provided seek time or the default one
+    Duration seekTime = Optional.ofNullable(request.getSeekTime()).orElse(Duration.ZERO);
+
+    if (_dreamer != null) {
+      _dreamer.start(request.getStartAt(), delay, seekTime);
+    }
+
+    // We use the provided start time + delay, or now + delay
+    Instant startTime = Optional.ofNullable(_dreamer).map(Dreamer::startTime)
+            .orElseGet(() -> Optional.ofNullable(request.getStartAt()).orElse(Instant.now()).plus(delay));
+
     // Create the new state
     StreamState.StreamStateBuilder builder = StreamState.builder()
             .status(StreamStateType.ONLINE)
@@ -116,8 +132,6 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
             .live(metadata.isLive());
 
     if (!metadata.isLive()) {
-      // Use the request provided seek time or the default one
-      Duration seekTime = Optional.ofNullable(request.getSeekTime()).orElse(Duration.ZERO);
       // We end at startTime + media duration - seek time
       Instant endTime = startTime.plus(metadata.getDuration()).minus(seekTime);
 
@@ -129,6 +143,8 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
     StreamState newState = builder.build();
 
     setState(newState);
+
+
   }
 
   @Override
@@ -161,11 +177,19 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
     StreamState newState = builder.build();
 
     setState(newState);
+
+    if (_dreamer != null) {
+      try {
+        _dreamer.stop();
+      } catch (InterruptedException ex) {
+        LOG.info("Exception", ex);
+      }
+    }
   }
 
   @Override
   public void resumeStream(@Nonnull StreamResumeRequest request) {
-    LOG.info("Got request to resume the stream: {}", request);
+    LOG.info("Got request to resume the stream: {}", Objects.requireNonNull(request));
     // Ensure that the stream is paused
     StreamState state = _state.get();
     if (state == null || state.getStatus() != StreamStateType.PAUSE) {
@@ -173,18 +197,25 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
       throw new StreamStateConflictException("The stream is not currently paused");
     }
 
+    // Determine our new seek time (use request seek time or the time we paused at)
+    Duration seekTime = Optional.ofNullable(request.getSeekTime()).orElse(state.getSeekTime());
+
+    if (_dreamer != null) {
+      _dreamer = new Dreamer(_dreamer);
+      _dreamer.start(request.getStartAt(), request.getDelay(), seekTime);
+    }
+
     // Use the request provided delay or none at all
     Duration delay = Optional.ofNullable(request.getDelay()).orElse(Duration.ZERO);
     // We start at the provided start time + delay, or now + delay
-    Instant startTime = Optional.ofNullable(request.getStartAt()).orElse(Instant.now()).plus(delay);
+    Instant startTime = Optional.ofNullable(_dreamer).map(Dreamer::startTime)
+            .orElseGet(() -> Optional.ofNullable(request.getStartAt()).orElse(Instant.now()).plus(delay));
 
     StreamState.StreamStateBuilder builder = builder(state)
             .status(StreamStateType.ONLINE)
             .startTime(startTime);
 
     if (!state.isLive()) {
-      // Determine our new seek time (use request seek time or the time we paused at)
-      Duration seekTime = Optional.ofNullable(request.getSeekTime()).orElse(state.getSeekTime());
       // We end at startTime + media duration - seek time
       Instant endTime = startTime.plus(state.getMediaDuration()).minus(seekTime);
 
@@ -210,6 +241,14 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
 
     // Set the new state
     setState(StreamState.OFFLINE);
+    if (_dreamer != null) {
+      try {
+        _dreamer.stop();
+      } catch (InterruptedException ex) {
+        LOG.info("Interrupted", ex);
+      }
+      _dreamer = null;
+    }
   }
 
   @Override

@@ -1,13 +1,13 @@
 package net.akaritakai.stream.scheduling;
 
+import io.vertx.core.json.JsonObject;
 import org.quartz.utils.DBConnectionManager;
 
 import javax.annotation.Nonnull;
 import java.io.*;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.sql.*;
 import java.util.*;
 
 public class StateStore extends AbstractMap<String, Object> implements StateStoreMBean {
@@ -230,5 +230,33 @@ public class StateStore extends AbstractMap<String, Object> implements StateStor
     @Override
     public void clear() {
         super.clear();
+    }
+
+    public Map<String, Object> metadata() throws Throwable {
+        try (Connection conn = getConnection()) {
+            JsonObject result = new JsonObject();
+            DatabaseMetaData metaData = conn.getMetaData();
+            for (Method m : DatabaseMetaData.class.getMethods()) {
+                try {
+                    if (m.getReturnType() == null || m.getReturnType().equals(Void.class)) {
+                        continue;
+                    }
+                    if (m.getName().startsWith("get") &&
+                            (m.getReturnType().isPrimitive() || CharSequence.class.isAssignableFrom(m.getReturnType()))) {
+                        result.put(m.getName().substring(3), m.invoke(metaData));
+                    } else if (m.getName().startsWith("is") && Boolean.class.isAssignableFrom(m.getReturnType())) {
+                        result.put(m.getName().substring(2), m.invoke(metaData));
+                    } else if (Serializable.class.isAssignableFrom(m.getReturnType())) {
+                        result.put(m.getName(), JsonObject.mapFrom(m.invoke(metaData)));
+                    }
+                } catch (InvocationTargetException ex) {
+                    if (ex.getCause() instanceof SQLFeatureNotSupportedException) {
+                        continue;
+                    }
+                    throw ex.getCause();
+                }
+            }
+            return result.getMap();
+        }
     }
 }

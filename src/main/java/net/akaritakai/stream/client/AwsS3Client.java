@@ -17,6 +17,7 @@ import com.amazonaws.services.s3.model.S3ObjectSummary;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.vertx.core.*;
 import net.akaritakai.stream.config.ConfigData;
+import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.models.stream.StreamEntry;
 import net.akaritakai.stream.models.stream.StreamMetadata;
 import org.apache.commons.io.IOUtils;
@@ -32,10 +33,11 @@ public class AwsS3Client {
   private final AmazonS3 _client;
   private final String _bucketName;
 
-  public AwsS3Client(Vertx vertx, ConfigData config) {
+  public AwsS3Client(Vertx vertx, ConfigData config, TouchTimer startTimer) {
     _vertx = vertx;
     _client = buildAwsClient(config);
     _bucketName = config.getAwsBucketName();
+    startTimer.touch("AWS Client: {}", _client);
   }
 
   private static AmazonS3 buildAwsClient(ConfigData config) {

@@ -18,10 +18,10 @@ package net.akaritakai.stream.handler;
 import io.vertx.core.*;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.impl.Arguments;
-import io.vertx.core.logging.Logger;
-import io.vertx.core.logging.LoggerFactory;
 import io.vertx.core.streams.ReadStream;
 import io.vertx.core.streams.impl.InboundBuffer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,9 +60,13 @@ public class AsyncInputStream implements ReadStream<Buffer> {
      * @param in
      */
     public AsyncInputStream(Vertx vertx, Context context, InputStream in) {
+        this(vertx, context, Channels.newChannel(in));
+    }
+
+    public AsyncInputStream(Vertx vertx, Context context, ReadableByteChannel ch) {
         this.vertx = vertx;
         this.context = context;
-        this.ch = Channels.newChannel(in);
+        this.ch = ch;
         this.queue = new InboundBuffer<>(context, 0);
         queue.handler(buff -> {
             if (buff.length() > 0) {
@@ -228,47 +232,38 @@ public class AsyncInputStream implements ReadStream<Buffer> {
 
         // ReadableByteChannel doesn't have a completion handler, so we wrap it into
         // an executeBlocking and use the future there
-        vertx.executeBlocking(future -> {
+        context.executeBlocking(() -> {
             try {
-                Integer bytesRead = ch.read(buff);
-                future.complete(bytesRead);
+                return ch.read(buff);
             } catch (Exception e) {
-                log.error(e);
-                future.fail(e);
+                log.error("read error", e);
+                throw e;
             }
-
-        }, res -> {
-
-            if (res.failed()) {
-                context.runOnContext((v) -> handler.handle(Future.failedFuture(res.cause())));
+        }).onSuccess( bytesRead -> {
+            if (bytesRead == -1) {
+                //End of file
+                context.runOnContext((v) -> {
+                    buff.flip();
+                    writeBuff.setBytes(offset, buff);
+                    buff.compact();
+                    handler.handle(Future.succeededFuture(writeBuff));
+                });
+            } else if (buff.hasRemaining()) {
+                long pos = position;
+                pos += bytesRead;
+                // resubmit
+                doRead(writeBuff, offset, buff, pos, handler);
             } else {
-                // Do the completed check
-                Integer bytesRead = (Integer) res.result();
-                if (bytesRead == -1) {
-                    //End of file
-                    context.runOnContext((v) -> {
-                        buff.flip();
-                        writeBuff.setBytes(offset, buff);
-                        buff.compact();
-                        handler.handle(Future.succeededFuture(writeBuff));
-                    });
-                } else if (buff.hasRemaining()) {
-                    long pos = position;
-                    pos += bytesRead;
-                    // resubmit
-                    doRead(writeBuff, offset, buff, pos, handler);
-                } else {
-                    // It's been fully written
+                // It's been fully written
 
-                    context.runOnContext((v) -> {
-                        buff.flip();
-                        writeBuff.setBytes(offset, buff);
-                        buff.compact();
-                        handler.handle(Future.succeededFuture(writeBuff));
-                    });
-                }
+                context.runOnContext((v) -> {
+                    buff.flip();
+                    writeBuff.setBytes(offset, buff);
+                    buff.compact();
+                    handler.handle(Future.succeededFuture(writeBuff));
+                });
             }
-        });
+        }).onFailure(ex -> handler.handle(Future.failedFuture(ex)));
     }
 
     private void handleData(Buffer buff) {

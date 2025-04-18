@@ -1,4 +1,4 @@
-package net.akaritakai.stream.chat;
+package net.akaritakai.stream.misc;
 
 
 import java.lang.ref.ReferenceQueue;

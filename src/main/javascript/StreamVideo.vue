@@ -180,7 +180,8 @@
       // Handle updating quality info
       this.player.on('progress', () => {
         try {
-          const hls = this.player.tech({ IWillNotUseThisInPlugins: true }).sourceHandler_.hls;
+          const player = this.player;
+          const hls = player.tech({ IWillNotUseThisInPlugins: true }).sourceHandler_.hls;
           const currentQuality = hls.levels[hls.currentLevel];
           const quality = () => {
             if (!currentQuality || !currentQuality.width || !currentQuality.height || !currentQuality.bitrate) {
@@ -192,10 +193,12 @@
               return width + "x" + height + "@" + kbps + "k";
             }
           }
+          const position = () => player.currentTime();
           const bandwidth = () => isNaN(hls.bandwidthEstimate) ? null : Math.round(hls.bandwidthEstimate)
           this.$store.dispatch('stream/updateQualityInfo', {
             quality: quality(),
-            bandwidth: bandwidth()
+            bandwidth: bandwidth(),
+            position: position()
           });
         } catch (_) {
           // No support for hls.js
@@ -269,7 +272,8 @@
       }
       this.$store.dispatch('stream/updateQualityInfo', {
         quality: null,
-        bandwidth: null
+        bandwidth: null,
+        position: null
       });
       this.$store.dispatch('stream/updateMutedInfo', {
         muted: null

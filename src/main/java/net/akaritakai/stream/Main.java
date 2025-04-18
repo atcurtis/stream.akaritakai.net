@@ -14,6 +14,8 @@ import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.Json;
+import io.vertx.core.net.ProxyOptions;
+import io.vertx.core.net.ProxyType;
 import io.vertx.core.net.SelfSignedCertificate;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.FileSystemAccess;
@@ -51,6 +53,7 @@ import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.time.Instant;
@@ -86,9 +89,10 @@ public class Main {
         TIME,
     }
 
-    private Main() {
+    private Main(TouchTimer timer) {
         LoggerContext logCtx = (LoggerContext) LoggerFactory.getILoggerFactory();
 
+        timer.touch("Setup loggers");
         PatternLayoutEncoder logEncoder = new PatternLayoutEncoder();
         logEncoder.setContext(logCtx);
         logEncoder.setPattern("%-12date{YYYY-MM-dd HH:mm:ss.SSS} %-5level - %msg%n");
@@ -118,6 +122,7 @@ public class Main {
         log.setLevel(Level.INFO);
         //log.addAppender(logConsoleAppender);
         log.addAppender(dashboardLogAppender);
+        timer.touch("Dashboard Log Appender initialized");
     }
 
     private void handleArguments(String[] args) {
@@ -247,7 +252,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         TouchTimer startTimer = new TouchTimer();
-        Main main = new Main();
+        Main main = new Main(startTimer);
         main.handleArguments(args);
         CompletableFuture<Void> shutdown = new CompletableFuture<>();
         CountDownLatch shutdownLatch = new CountDownLatch(1);
@@ -336,6 +341,7 @@ public class Main {
 
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
+        startTimer.touch("Creating self-signed certificate");
         Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
         ssc.ifPresent(s -> shutdownActions.add(s::delete));
 
@@ -347,9 +353,8 @@ public class Main {
 
         CheckAuth auth = new CheckAuthImpl(opt.apiKey);
 
-        Vertx vertx = Vertx.vertx().exceptionHandler(ex -> {
-            LOG.error("Exception", ex);
-        });
+        Vertx vertx = Vertx.vertx().exceptionHandler(this::exceptionHandler);
+        startTimer.touch("Vertx created: {}", vertx);
         shutdownExecutor = task -> vertx.executeBlocking(Executors.callable(task));
         shutdownActions.add(() -> vertx.close().toCompletionStage().toCompletableFuture().join());
 
@@ -359,9 +364,8 @@ public class Main {
         StateStore stateStore = new StateStore();
         mBeanServer.registerMBean(stateStore, stateStoreName);
 
-        Streamer streamer = new Streamer(vertx, config);
+        Streamer streamer = new Streamer(vertx, config, startTimer);
         mBeanServer.registerMBean(streamer, streamerName);
-        startTimer.touch("streamer created");
 
         EmojiStore emojiStore = new EmojiStore();
         FortuneStore fortuneStore = new FortuneStore();
@@ -434,6 +438,7 @@ public class Main {
             }).ifPresent(router::handler);
         }
 
+        // StaticResourceHandler serves content from the application resource classpath.
         Optional.of(new StaticResourceHandler(vertx.getOrCreateContext())
                         .setWebRoot(config.getWebRootDir())
                         .setCachingEnabled(true)
@@ -473,6 +478,29 @@ public class Main {
             }
         }
 
+        if (config.getMediaProxy() != null && !config.getMediaProxy().isEmpty()) {
+            ProxyOptions proxyOptions;
+            if (config.getProxyHost() != null && !config.getProxyHost().isBlank()) {
+                proxyOptions = new ProxyOptions()
+                        .setType(ProxyType.HTTP)
+                        .setHost(config.getProxyHost())
+                        .setPort(config.getProxyPort() > 0 ? config.getProxyPort() : 3128);
+            } else {
+                proxyOptions = null;
+            }
+
+            config.getMediaProxy().forEach((uri, target) -> {
+                try {
+                    router.registerGetHandler(uri,
+                            new ProxyHandler(vertx,
+                                    new URI(target),
+                                    proxyOptions,
+                                    config.getProxyReadAhead()));
+                } catch (Exception ex) {
+                    LOG.warn("Failed to install proxy", ex);
+                }
+            });
+        }
 
         startTimer.touch("SetupScheduler");
         scheduleManager.setup();
@@ -544,11 +572,16 @@ public class Main {
                 .onFailure(shutdown::completeExceptionally);
 
         try {
+            startTimer.touch("Main wait for shutdown");
             LOG.info("Wait for shutdown");
             shutdown.join();
         } finally {
             LOG.info("Shutdown triggered");
         }
+    }
+
+    private void exceptionHandler(Throwable throwable) {
+        LOG.error("Exception", throwable);
     }
 
     private void registerGetHandler(String uri, Handler<RoutingContext> handler) {

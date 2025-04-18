@@ -1,6 +1,7 @@
 package net.akaritakai.stream.chat;
 
 import io.vertx.core.json.JsonObject;
+import net.akaritakai.stream.misc.SoftHashMap;
 import org.quartz.utils.DBConnectionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

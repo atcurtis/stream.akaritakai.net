@@ -9,6 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 
 public class FortuneStore implements FortuneStoreMBean{
@@ -35,7 +36,7 @@ public class FortuneStore implements FortuneStoreMBean{
 
     @Override
     public boolean addFile(File file) {
-        return _fortuneFiles.add(file);
+        return _fortuneFiles.add(Objects.requireNonNull(file));
     }
 
     @Override
