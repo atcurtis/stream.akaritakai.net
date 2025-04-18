@@ -41,8 +41,6 @@ public class ScriptManager implements ScriptManagerMBean {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
-    @SuppressWarnings("InstantiationOfUtilityClass")
-    private static final Factory FACTORY = new Factory();
 
     private final ScriptEngine _scriptEngine;
 
@@ -116,7 +114,6 @@ public class ScriptManager implements ScriptManagerMBean {
 
         Bindings scope = context.getBindings(ScriptContext.ENGINE_SCOPE);
 
-        // Necessary when using GraalVM but harmless with Rhino
         scope.put("polyglot.js.allowHostAccess", true);
         scope.put("polyglot.js.allowHostClassLookup", new Predicate<String>() {
             @Override
@@ -126,14 +123,8 @@ public class ScriptManager implements ScriptManagerMBean {
             }
         });
 
-        if (task.getGroup() == null) {
-            // if go group name, assume it is a runtime script with no need for compilation.
-            scope.put("org.mozilla.javascript.interpreted_mode", true);
-        }
-
         scope.put("log", log);
         scope.put("job", jobData);
-        scope.put("factory", FACTORY);
 
         expose(scope, "chat", chatManagerName, ChatManagerMBean.class);
         expose(scope, "streamer", streamerName, StreamerMBean.class);
