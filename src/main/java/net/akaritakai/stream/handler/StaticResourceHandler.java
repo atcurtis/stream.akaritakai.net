@@ -5,15 +5,12 @@ import io.vertx.core.MultiMap;
 import io.vertx.core.file.FileProps;
 import io.vertx.core.file.FileSystem;
 import io.vertx.core.http.*;
-import io.vertx.core.http.impl.HttpUtils;
-import io.vertx.core.http.impl.MimeMapping;
-import io.vertx.core.impl.logging.Logger;
-import io.vertx.core.impl.logging.LoggerFactory;
-import io.vertx.core.net.impl.URIDecoder;
 import io.vertx.ext.web.Http2PushMapping;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.StaticHandler;
 import io.vertx.ext.web.impl.Utils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -51,12 +48,6 @@ public class StaticResourceHandler implements StaticHandler {
         _context = context;
     }
 
-    @Override
-    public StaticHandler setAllowRootFileSystemAccess(boolean allowRootFileSystemAccess) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
     public StaticHandler setWebRoot(String webRoot) {
         _webRoot = webRoot;
         return this;
@@ -211,16 +202,14 @@ public class StaticResourceHandler implements StaticHandler {
             if (!request.isEnded()) {
                 request.pause();
             }
-            // decode URL path
-            String uriDecodedPath = URIDecoder.decodeURIComponent(context.normalizedPath(), false);
+            // decode URL path\
+            String path = context.normalizedPath();
             // if the normalized path is null it cannot be resolved
-            if (uriDecodedPath == null) {
+            if (path == null) {
                 LOG.warn("Invalid path: " + context.request().path());
                 context.next();
                 return;
             }
-            // will normalize and handle all paths as UNIX paths
-            String path = HttpUtils.removeDots(uriDecodedPath.replace('\\', '/'));
 
             // Access fileSystem once here to be safe
             FileSystem fs = context.vertx().fileSystem();
@@ -367,7 +356,7 @@ public class StaticResourceHandler implements StaticHandler {
                 final long finalOffset = offset;
                 final long finalLength = end + 1 - offset;
                 // guess content type
-                String contentType = MimeMapping.getMimeTypeForFilename(file);
+                String contentType = MimeMapping.mimeTypeForFilename(file);
                 if (contentType != null) {
                     if (contentType.startsWith("text")) {
                         response.putHeader(HttpHeaders.CONTENT_TYPE, contentType + ";charset=" + _defaultContentEncoding);
@@ -387,19 +376,18 @@ public class StaticResourceHandler implements StaticHandler {
                         context.fail(ex);
                         return;
                     }
-                    response.send(new AsyncInputStream(context.vertx(), _context, new Range(is, finalOffset, finalLength)), res2 -> {
-                        if (res2.failed()) {
+                    response.send(new AsyncInputStream(context.vertx(), _context, new Range(is, finalOffset, finalLength)))
+                        .onFailure(ex -> {
                             if (!context.request().isEnded()) {
                                 context.request().resume();
                             }
-                            context.fail(res2.cause());
-                        }
-                    });
+                            context.fail(ex);
+                        });
                 });
             } else {
                 // guess content type
                 String extension = getFileExtension(file);
-                String contentType = MimeMapping.getMimeTypeForExtension(extension);
+                String contentType = MimeMapping.mimeTypeForExtension(extension);
                 if (_compressedMediaTypes.contains(contentType) || _compressedFileSuffixes.contains(extension)) {
                     response.putHeader(HttpHeaders.CONTENT_ENCODING, HttpHeaders.IDENTITY);
                 }
@@ -422,14 +410,13 @@ public class StaticResourceHandler implements StaticHandler {
                         context.fail(ex);
                         return;
                     }
-                    response.send(new AsyncInputStream(context.vertx(), _context, is), res2 -> {
-                        if (res2.failed()) {
+                    response.send(new AsyncInputStream(context.vertx(), _context, is))
+                        .onFailure(ex -> {
                             if (!context.request().isEnded()) {
                                 context.request().resume();
                             }
-                            context.fail(res2.cause());
-                        }
-                    });
+                            context.fail(ex);
+                        });
                 });
             }
         }

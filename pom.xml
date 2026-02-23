@@ -11,11 +11,11 @@
 
     <properties>
         <mainClass>net.akaritakai.stream.Main</mainClass>
-        <maven.compiler.source>11</maven.compiler.source>
-        <maven.compiler.target>11</maven.compiler.target>
+        <maven.compiler.source>22</maven.compiler.source>
+        <maven.compiler.target>22</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.30</lombok.version>
-        <vertx.version>4.5.11</vertx.version>
+        <vertx.version>5.0.7</vertx.version>
         <graalvm.version>22.2.0</graalvm.version>
     </properties>
 
@@ -30,18 +30,24 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-core</artifactId>
-            <version>1.5.6</version>
+            <version>1.5.25</version>
         </dependency>
 
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-            <version>1.5.6</version>
+            <version>1.5.25</version>
         </dependency>
 
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
+            <version>2.0.16</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>jul-to-slf4j</artifactId>
             <version>2.0.16</version>
         </dependency>
 
@@ -53,7 +59,7 @@
 
         <dependency>
             <groupId>com.amazonaws</groupId>
-            <artifactId>aws-java-sdk</artifactId>
+            <artifactId>aws-java-sdk-s3</artifactId>
             <version>1.12.780</version>
         </dependency>
 
@@ -102,7 +108,13 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.17.0</version>
+            <version>3.18.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>7.0.2</version>
         </dependency>
 
         <dependency>
@@ -145,6 +157,31 @@
         </dependency>
 
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>Windows</id>
+            <activation>
+                <os>
+                    <family>Windows</family>
+                </os>
+            </activation>
+            <properties>
+                <script.extension>.bat</script.extension>
+            </properties>
+        </profile>
+        <profile>
+            <id>unix</id>
+            <activation>
+                <os>
+                    <family>unix</family>
+                </os>
+            </activation>
+            <properties>
+                <script.extension></script.extension>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>
@@ -303,7 +340,7 @@
                         <goals><goal>run</goal></goals>
                         <configuration>
                             <target>
-                                <exec executable="${project.build.directory}/appassembler/bin/${project.name}" failOnError="true">
+                                <exec executable="${project.build.directory}${file.separator}appassembler${file.separator}bin${file.separator}${project.artifactId}${script.extension}" failOnError="true">
                                     <arg value="--help"/>
                                 </exec>
                             </target>

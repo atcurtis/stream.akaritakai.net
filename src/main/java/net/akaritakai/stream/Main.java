@@ -10,7 +10,6 @@ import io.vertx.core.Handler;
 import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpHeaders;
-import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.Json;
@@ -41,7 +40,6 @@ import net.akaritakai.stream.streamer.Streamer;
 import net.akaritakai.stream.streamer.StreamerMBean;
 import net.akaritakai.stream.telemetry.TelemetryStore;
 import net.sourceforge.argparse4j.ArgumentParsers;
-import net.sourceforge.argparse4j.DefaultSettings;
 import net.sourceforge.argparse4j.helper.HelpScreenException;
 import net.sourceforge.argparse4j.impl.Arguments;
 import net.sourceforge.argparse4j.inf.ArgumentParser;
@@ -51,6 +49,7 @@ import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import javax.management.MBeanServer;
 import javax.management.ObjectName;
@@ -71,6 +70,10 @@ public class Main {
         File cfg = new File("logback.xml");
         if (cfg.exists() && System.getProperty("logback.configurationFile") == null) {
             System.setProperty("logback.configurationFile", cfg.getAbsolutePath());
+        }
+        if (!SLF4JBridgeHandler.isInstalled()) {
+            SLF4JBridgeHandler.removeHandlersForRootLogger();
+            SLF4JBridgeHandler.install();
         }
         LOG = LoggerFactory.getLogger(Main.class);
     }
@@ -210,7 +213,7 @@ public class Main {
             LOG.info("Shutdown initiated");
             main.shutdownExecutor.execute(() -> {
                 if (throwable != null) {
-                    LOG.error("Unhandled fsilure, {}", startTimer, throwable);
+                    LOG.error("Unhandled failure, {}", startTimer, throwable);
                 } else {
                     LOG.info("Shutdown, {}", startTimer);
                 }
@@ -398,44 +401,44 @@ public class Main {
 
         ssc.ifPresent(selfSignedCertificate -> {
             httpsServerOptions.setSsl(true);
-            //noinspection deprecation
-            httpsServerOptions.setPemKeyCertOptions(selfSignedCertificate.keyCertOptions());
+            httpsServerOptions.setKeyCertOptions(selfSignedCertificate.keyCertOptions());
             httpsServerOptions.setTrustOptions(selfSignedCertificate.trustOptions());
         });
 
         startTimer.touch("createHttpServer");
-        HttpServer httpServer = vertx.createHttpServer(httpServerOptions)
+        vertx.createHttpServer(httpServerOptions)
                 .requestHandler(router.router)
-                .listen(Optional.ofNullable(ns.getInt("port")).orElse(config.getPort()), event -> {
-                    if (event.succeeded()) {
-                        startTimer.touch("http:listen done, port {}", event.result().actualPort());
-                        LOG.info("Started the http server on port {}", event.result().actualPort());
-                        httpPort[0] = event.result().actualPort();
-                        startHttp.complete();
-                    } else {
-                        startTimer.touch("http:listen failed, {}", event.cause().getMessage());
-                        LOG.error("http:listen failed", event.cause());
-                        startHttp.fail(event.cause());
-                    }
+                .listen(Optional.ofNullable(ns.getInt("port")).orElse(config.getPort()))
+                .onSuccess(httpServer -> {
+                    startTimer.touch("http:listen done, port {}", httpServer.actualPort());
+                    LOG.info("Started the http server on port {}", httpServer.actualPort());
+                    httpPort[0] = httpServer.actualPort();
+                    shutdownActions.add(() -> httpServer.close().toCompletionStage().toCompletableFuture().join());
+                    startHttp.complete();
+                })
+                .onFailure(ex -> {
+                    startTimer.touch("http:listen failed, {}", ex.getMessage());
+                    LOG.error("http:listen failed", ex);
+                    startHttp.fail(ex);
                 });
-        shutdownActions.add(() -> httpServer.close().toCompletionStage().toCompletableFuture().join());
+
 
         startTimer.touch("createHttpsServer");
-        HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
+        vertx.createHttpServer(httpsServerOptions)
                 .requestHandler(router.sslRouter)
-                .listen(Optional.ofNullable(ns.getInt("sslPort")).orElse(config.getSslPort()), event -> {
-                    if (event.succeeded()) {
-                        startTimer.touch("https:listen done, port {}", event.result().actualPort());
-                        LOG.info("Started the https server on port {}", event.result().actualPort());
-                        httpPort[1] = event.result().actualPort();
-                        startHttps.complete();
-                    } else {
-                        startTimer.touch("https:listen failed, {}", event.cause().getMessage());
-                        LOG.error("https:listen failed", event.cause());
-                        startHttps.fail(event.cause());
-                    }
+                .listen(Optional.ofNullable(ns.getInt("sslPort")).orElse(config.getSslPort()))
+                .onSuccess(httpsServer -> {
+                    startTimer.touch("https:listen done, port {}", httpsServer.actualPort());
+                    LOG.info("Started the https server on port {}", httpsServer.actualPort());
+                    httpPort[1] = httpsServer.actualPort();
+                    shutdownActions.add(() -> httpsServer.close().toCompletionStage().toCompletableFuture().join());
+                    startHttps.complete();
+                })
+                .onFailure(ex -> {
+                    startTimer.touch("https:listen failed, {}", ex.getMessage());
+                    LOG.error("https:listen failed", ex);
+                    startHttps.fail(ex);
                 });
-        shutdownActions.add(() -> httpsServer.close().toCompletionStage().toCompletableFuture().join());
 
         Future.all(startHttp.future(), startHttps.future())
                 .onSuccess(event -> {

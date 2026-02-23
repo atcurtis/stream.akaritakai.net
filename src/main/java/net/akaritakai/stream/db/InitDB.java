@@ -1,17 +1,42 @@
-package net.akaritakai.stream;
+package net.akaritakai.stream.db;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.sql.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class InitDB {
-    public static void main(String[] args) throws Exception{
-        // create a database connection
-        Connection connection = DriverManager.getConnection("jdbc:sqlite:scheduler.db");
-        Statement statement = connection.createStatement();
-        statement.setQueryTimeout(30);  // set timeout to 30 sec.
+    private static final Logger LOG = LoggerFactory.getLogger(InitDB.class);
 
-        statement.executeUpdate(
+    private static final Pattern TABLENAME = Pattern.compile("^CREATE\\s+TABLE\\s+([\\w+])");
+
+    private static void initTable(Connection connection, String schema) throws SQLException {
+        try (Statement stmt = connection.createStatement()) {
+            Matcher m = TABLENAME.matcher(schema);
+            if (m.find()) {
+                try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM " + m.group(1))) {
+                    rs.next();
+                    LOG.debug("Found table {} with {} rows", m.group(1), rs.getLong(1));
+                } catch (SQLException ex) {
+                    stmt.executeUpdate(schema);
+                }
+            } else {
+                throw new SQLException("Couldn't figure out table name");
+            }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        // create a database connection
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:scheduler.db")) {
+            initAllTables(connection);
+        }
+    }
+
+    public static void initAllTables(Connection connection) throws SQLException {
+        initTable(connection,
                         "CREATE TABLE QRTZ_JOB_DETAILS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -27,7 +52,7 @@ public class InitDB {
                         "    PRIMARY KEY (SCHED_NAME,JOB_NAME,JOB_GROUP)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                 "CREATE TABLE QRTZ_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -51,7 +76,7 @@ public class InitDB {
                         "        REFERENCES QRTZ_JOB_DETAILS(SCHED_NAME,JOB_NAME,JOB_GROUP)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                         "CREATE TABLE QRTZ_SIMPLE_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -65,7 +90,7 @@ public class InitDB {
                         "        REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                         "CREATE TABLE QRTZ_CRON_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -78,7 +103,7 @@ public class InitDB {
                         "        REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                 "CREATE TABLE QRTZ_SIMPROP_TRIGGERS\n" +
                 "  (          \n" +
                 "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -100,7 +125,7 @@ public class InitDB {
                 "    REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)\n" +
                 ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                         "CREATE TABLE QRTZ_BLOB_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -112,7 +137,7 @@ public class InitDB {
                         "        REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                         "CREATE TABLE QRTZ_CALENDARS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -121,7 +146,7 @@ public class InitDB {
                         "    PRIMARY KEY (SCHED_NAME,CALENDAR_NAME)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                         "CREATE TABLE QRTZ_PAUSED_TRIGGER_GRPS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -129,7 +154,7 @@ public class InitDB {
                         "    PRIMARY KEY (SCHED_NAME,TRIGGER_GROUP)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                 "CREATE TABLE QRTZ_FIRED_TRIGGERS\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -148,7 +173,7 @@ public class InitDB {
                         "    PRIMARY KEY (SCHED_NAME,ENTRY_ID)\n" +
                         ")");
 
-        statement.executeUpdate(
+        initTable(connection,
                         "CREATE TABLE QRTZ_SCHEDULER_STATE\n" +
                         "  (\n" +
                         "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +
@@ -158,7 +183,7 @@ public class InitDB {
                         "    PRIMARY KEY (SCHED_NAME,INSTANCE_NAME)\n" +
                         ")");
 
-        statement.executeUpdate("\n" +
+        initTable(connection,
                 "CREATE TABLE QRTZ_LOCKS\n" +
                 "  (\n" +
                 "    SCHED_NAME VARCHAR(120) NOT NULL,\n" +

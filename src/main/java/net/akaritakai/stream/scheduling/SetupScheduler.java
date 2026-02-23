@@ -1,7 +1,6 @@
 package net.akaritakai.stream.scheduling;
 
-import net.akaritakai.stream.InitDB;
-import net.akaritakai.stream.Main;
+import net.akaritakai.stream.db.InitDB;
 import net.akaritakai.stream.scheduling.jobs.*;
 import org.quartz.*;
 import org.quartz.impl.StdSchedulerFactory;
@@ -11,8 +10,6 @@ import org.sqlite.JDBC;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.Properties;
 
 public final class SetupScheduler {
@@ -35,12 +32,8 @@ public final class SetupScheduler {
         schedulerProperties.setProperty("org.quartz.scheduler.jmx.export", "true");
         schedulerProperties.setProperty("org.quartz.scheduler.jmx.objectName", "net.akaritakai.stream:type=Scheduler");
 
-        try (Connection connection = DriverManager.getConnection(schedulerProperties.getProperty("org.quartz.dataSource.myDS.URL"));
-             ResultSet rs = connection.createStatement().executeQuery("SELECT COUNT(*) FROM QRTZ_LOCKS")) {
-            LOG.info("Database already initialized");
-        } catch (SQLException ex) {
-            LOG.warn("Attempting to reinitialize the database");
-            InitDB.main(new String[0]);
+        try (Connection connection = DriverManager.getConnection(schedulerProperties.getProperty("org.quartz.dataSource.myDS.URL"))) {
+             InitDB.initAllTables(connection);
         }
 
         schedulerFactory.initialize(schedulerProperties);
