@@ -15,6 +15,6 @@ public class ResetTriggerRequest {
     KeyEntry triggerKey;
 
     @JsonPOJOBuilder(withPrefix = "")
-    public static class ResetTriggerJobRequestBuilder {
+    public static class ResetTriggerRequestBuilder {
     }
 }

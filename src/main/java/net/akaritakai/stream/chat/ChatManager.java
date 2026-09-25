@@ -3,6 +3,7 @@ package net.akaritakai.stream.chat;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.URI;
 import java.net.URL;
 import java.time.Instant;
 import java.util.*;
@@ -76,7 +77,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
           if (entry.getKey().isBlank()) {
             throw new IllegalArgumentException("key name can't be blank");
           }
-          setCustomEmoji(":" + entry.getKey() + ":", new URL(entry.getValue()).toString());
+          setCustomEmoji(":" + entry.getKey() + ":", URI.create(entry.getValue()).toURL().toString());
         }
       }
     }

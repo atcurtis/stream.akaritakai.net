@@ -52,11 +52,13 @@ public class StaticResourceHandler implements StaticHandler {
     }
 
     @Override
+    @Deprecated
     public StaticHandler setAllowRootFileSystemAccess(boolean allowRootFileSystemAccess) {
         throw new UnsupportedOperationException();
     }
 
     @Override
+    @Deprecated
     public StaticHandler setWebRoot(String webRoot) {
         _webRoot = webRoot;
         return this;

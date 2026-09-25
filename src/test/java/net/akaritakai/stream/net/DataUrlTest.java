@@ -6,6 +6,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +22,7 @@ public class DataUrlTest {
     public void basicTest0() throws IOException {
         DataUrlStreamHandlerFactory.register();
 
-        URL url = new URL("data:,A%20brief%20note");
+        URL url = URI.create("data:,A%20brief%20note").toURL();
 
         URLConnection connection = url.openConnection();
 
@@ -32,7 +33,7 @@ public class DataUrlTest {
     public void basicTest1() throws IOException {
         DataUrlStreamHandlerFactory.register();
 
-        URL url = new URL("data:text/plain;charset=iso-8859-7,%be%fe%be");
+        URL url = URI.create("data:text/plain;charset=iso-8859-7,%be%fe%be").toURL();
 
         URLConnection connection = url.openConnection();
 
@@ -43,7 +44,7 @@ public class DataUrlTest {
     public void imageTest() throws IOException {
         DataUrlStreamHandlerFactory.register();
 
-        URL url = new URL("data:image/gif;base64,R0lGODlhQwBAAPcAAAAAAAAAMwAAZgAAmQAAzAAA/wArAAArMwArZgArmQArzAAr" +
+        URL url = URI.create("data:image/gif;base64,R0lGODlhQwBAAPcAAAAAAAAAMwAAZgAAmQAAzAAA/wArAAArMwArZgArmQArzAAr" +
                 "/wBVAABVMwBVZgBVmQBVzABV/wCAAACAMwCAZgCAmQCAzACA/wCqAACqMwCqZgCqmQCqzACq/wDVAADVMwDVZgDVmQDVzADV/wD/AA" +
                 "D/MwD/ZgD/mQD/zAD//zMAADMAMzMAZjMAmTMAzDMA/zMrADMrMzMrZjMrmTMrzDMr/zNVADNVMzNVZjNVmTNVzDNV/zOAADOAMzOA" +
                 "ZjOAmTOAzDOA/zOqADOqMzOqZjOqmTOqzDOq/zPVADPVMzPVZjPVmTPVzDPV/zP/ADP/MzP/ZjP/mTP/zDP//2YAAGYAM2YAZmYAmW" +
@@ -86,7 +87,8 @@ public class DataUrlTest {
                 "TwLQbErnXhHNeangQqYp1/HCOCF7YfarBICOJ1wNOAp7nZOOeRsQtGRH3oMSTVFozQGQxgsIJ3Pe53j6tZJGg21htiyM2NqrXZGtjS" +
                 "FX0HyPUJsUkajiYJNEg0qWNjxPa3D3jsh63swqPhDJcBFrqPXtyaMAkvERQXEV4qohGjwWHwxhU1wwhdA3/YJ3+6J0elU1D0sAyywy" +
                 "nBFnxXty0ycRWDsRwCkH4KkQmNgAZj4G7W5zU18zsOGH0SBXiZwEoYOEOm12vBViNisDdDcRiskXzEpSVU8UPrF3sQJC/yojNx8zVk" +
-                "MwmFFA0zBA0Y6D85BxgecRQykCuCYhFZIiSlQT6mh4ILqF3vFjd2d4ZpgAnEAA0z9EoFBXJW+C9TFgMBAQA7");
+                "MwmFFA0zBA0Y6D85BxgecRQykCuCYhFZIiSlQT6mh4ILqF3vFjd2d4ZpgAnEAA0z9EoFBXJW+C9TFgMBAQA7")
+                .toURL();
 
         URLConnection connection = url.openConnection();
         connection.connect();

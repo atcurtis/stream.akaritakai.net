@@ -1,9 +1,7 @@
-import Vue from 'vue';
-import store from './store/index';
-import Dashboard from './Dashboard.vue';
+import { createApp } from 'vue';
+import { store } from './store/index';
+import { Dashboard } from './Dashboard.vue';
 
-new Vue({
-  el: '#app',
-  store,
-  render: h => h(Dashboard)
-});
+const app = createApp(Dashboard);
+app.use(store)
+app.mount('#app');

@@ -13,6 +13,7 @@ import org.apache.commons.lang3.Validate;
 
 import javax.management.ObjectName;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +59,7 @@ public class ChatListEmojisHandler extends AbstractChatHandler<ChatListEmojisReq
 
   private static URL toURL(String url) {
     try {
-      return new URL(url);
+      return URI.create(url).toURL();
     } catch (MalformedURLException e) {
       throw new RuntimeException(e);
     }

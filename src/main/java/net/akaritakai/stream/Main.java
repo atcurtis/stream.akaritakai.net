@@ -434,6 +434,7 @@ public class Main {
             }).ifPresent(router::handler);
         }
 
+        //noinspection deprecation
         Optional.of(new StaticResourceHandler(vertx.getOrCreateContext())
                         .setWebRoot(config.getWebRootDir())
                         .setCachingEnabled(true)

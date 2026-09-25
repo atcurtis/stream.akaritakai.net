@@ -114,7 +114,7 @@ public class TouchTimer {
     }
 
     protected void format(StringBuilder buffer, Thread thread, String threadName) {
-        buffer.append(" [").append(thread.getId()).append(':').append(threadName).append(']');
+        buffer.append(" [").append(thread.threadId()).append(':').append(threadName).append(']');
     }
 
     protected void format(StringBuilder buffer, Object arg) {

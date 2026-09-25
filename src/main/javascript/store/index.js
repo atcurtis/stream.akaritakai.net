@@ -1,5 +1,4 @@
-import Vue from 'vue';
-import Vuex from 'vuex';
+import { createStore } from 'vuex';
 import createPersistedState from 'vuex-persistedstate';
 import createMutationsSharer from 'vuex-shared-mutations';
 
@@ -10,9 +9,7 @@ import { chat } from './chat';
 import { telemetry } from './telemetry';
 import { prefs } from './prefs';
 
-Vue.use(Vuex);
-
-const store = new Vuex.Store({
+const store = createStore({
   modules: {
     stream,
     time,

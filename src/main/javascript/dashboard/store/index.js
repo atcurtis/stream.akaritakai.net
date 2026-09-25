@@ -1,5 +1,4 @@
-import Vue from 'vue';
-import Vuex from 'vuex';
+import { createStore } from 'vuex';
 import createPersistedState from 'vuex-persistedstate';
 import createMutationsSharer, { BroadcastChannelStrategy } from 'vuex-shared-mutations';
 
@@ -9,9 +8,7 @@ import { chat } from '../../store/chat';
 
 import { apiKey } from './apiKey';
 
-Vue.use(Vuex);
-
-const store = new Vuex.Store({
+const store = createStore({
   modules: {
     stream,
     time,

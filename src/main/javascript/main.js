@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { createApp } from 'vue';
 import store from './store/index';
 import { EmojiConvertor } from 'emoji-js';
 import EmojiPicker from 'rm-emoji-picker';
@@ -81,8 +81,6 @@ var picker = picker = new EmojiPicker({
 Vue.prototype.$emoji = emoji;
 Vue.prototype.$emojipicker = picker;
 
-new Vue({
-  el: '#app',
-  store,
-  render: h => h(App)
-});
+const app = createApp(App);
+app.use(store)
+app.mount('#app');

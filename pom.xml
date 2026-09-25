@@ -11,10 +11,10 @@
 
     <properties>
         <mainClass>net.akaritakai.stream.Main</mainClass>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.source>24</maven.compiler.source>
+        <maven.compiler.target>24</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <lombok.version>1.18.30</lombok.version>
+        <lombok.version>1.18.38</lombok.version>
         <vertx.version>4.5.11</vertx.version>
         <rhino.version>24.1.1</rhino.version>
         <logback.version>1.5.16</logback.version>
