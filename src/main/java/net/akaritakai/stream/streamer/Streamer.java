@@ -1,6 +1,5 @@
 package net.akaritakai.stream.streamer;
 
-import java.net.MalformedURLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -10,20 +9,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpClient;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.client.AwsS3Client;
 import net.akaritakai.stream.client.FakeAwsS3Client;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.exception.StreamStateConflictException;
-import net.akaritakai.stream.handler.ReadAheadProxyHandler;
 import net.akaritakai.stream.handler.RouterHelper;
 import net.akaritakai.stream.handler.stream.*;
 import net.akaritakai.stream.models.stream.StreamEntry;
@@ -56,7 +52,6 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   private final AtomicReference<StreamState> _state = new AtomicReference<>(StreamState.OFFLINE);
 
   private final AtomicInteger _sequenceNumber = new AtomicInteger();
-  private PrefetchMedia _prefetcher;
 
   public Streamer(Vertx vertx, ConfigData config) {
     _vertx = vertx;
@@ -66,7 +61,6 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
       _client = new AwsS3Client(vertx, config);
     }
     _livePlaylistUrl = config.getLivePlaylistUrl();
-    _prefetcher = new PrefetchMedia(_vertx, config, Collections.emptyMap());
   }
 
   public static void register(Vertx vertx, RouterHelper router, CheckAuth auth, ObjectName streamerName) {
@@ -101,18 +95,18 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
       throw new StreamStateConflictException("The stream is already running");
     }
 
-    StreamMetadata metadata = join(_client.getMetadata(request.getName()));
-
-    if (_prefetcher != null) {
-      _prefetcher.prefetch(metadata.getPlaylist());
-    }
-
     // Use the request provided delay or none at all
     Duration delay = Optional.ofNullable(request.getDelay()).orElse(Duration.ZERO);
     LOG.info("delay={}", delay);
     // We use the provided start time + delay, or now + delay
     Instant startTime = Optional.ofNullable(request.getStartAt()).orElse(Instant.now()).plus(delay);
 
+    StreamMetadata metadata = CompletableFuture
+            .completedFuture(request.getName())
+            .thenApply(_client::getMetadata)
+            .thenApply(Future::toCompletionStage)
+            .thenCompose(Function.identity())
+            .join();
     // Create the new state
     StreamState.StreamStateBuilder builder = StreamState.builder()
             .status(StreamStateType.ONLINE)
@@ -274,7 +268,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
         }
       } : any -> true;
       return listStreams0(predicate).stream().map(Utils::writeAsString).collect(Collectors.toList());
-    } catch (PatternSyntaxException ex) {
+    } catch (java.util.regex.PatternSyntaxException ex) {
       return Collections.emptyList();
     }
   }
@@ -315,14 +309,9 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   }
 
   public List<StreamEntry> listStreams0(Predicate<String> predicate) {
-    return join(_client.listMetadataNames(predicate));
-  }
-
-  public void setPrefetchHttpClientMap(Map<String, ReadAheadProxyHandler> httpClientMap) {
-    _prefetcher = new PrefetchMedia(_prefetcher, httpClientMap);
-  }
-
-  static <T> T join(Future<T> future) {
-    return CompletableFuture.completedFuture(future).thenCompose(Future::toCompletionStage).join();
+    return CompletableFuture.completedFuture(predicate)
+            .thenApplyAsync(_client::listMetadataNames)
+            .thenCompose(Future::toCompletionStage)
+            .join();
   }
 }

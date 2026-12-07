@@ -198,8 +198,7 @@
           this.$store.dispatch('stream/updateQualityInfo', {
             quality: quality(),
             bandwidth: bandwidth(),
-            position: position(),
-            now: this.time
+            position: position()
           });
         } catch (_) {
           // No support for hls.js

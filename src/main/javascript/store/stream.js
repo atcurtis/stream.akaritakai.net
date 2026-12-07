@@ -10,7 +10,6 @@ const state = {
   quality: null,
   bandwidth: null,
   position: null,
-  now: null,
   muted: null
 };
 
@@ -29,7 +28,6 @@ const mutations = {
     state.quality = newQualityInfo.quality;
     state.bandwidth = newQualityInfo.bandwidth;
     state.position = newQualityInfo.position;
-    state.now = newQualityInfo.now;
   },
   updateMutedInfo(state, newMutedInfo) {
     state.muted = newMutedInfo.muted;
