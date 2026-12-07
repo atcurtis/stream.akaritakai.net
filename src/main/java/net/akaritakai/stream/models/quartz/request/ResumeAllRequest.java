@@ -12,6 +12,6 @@ public class ResumeAllRequest {
     String key;
 
     @JsonPOJOBuilder(withPrefix = "")
-    public static class ResumeTriggerRequestBuilder {
+    public static class ResumeAllRequestBuilder {
     }
 }
