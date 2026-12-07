@@ -105,6 +105,7 @@
             videoQuality: this.$store.state.stream.quality,
             clientBandwidth: this.$store.state.stream.bandwidth,
             videoPosition: this.$store.state.stream.position,
+            currentTime: this.$store.state.stream.now,
             muted: this.$store.state.stream.muted
           }));
           setTimeout(() => { this.sendTelemetry(socket)}, telemetryTimeout);

@@ -9,11 +9,10 @@ import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpHeaders;
-import io.vertx.core.http.HttpServer;
-import io.vertx.core.http.HttpServerOptions;
-import io.vertx.core.http.HttpServerRequest;
+import io.vertx.core.http.*;
 import io.vertx.core.json.Json;
+import io.vertx.core.net.ProxyOptions;
+import io.vertx.core.net.ProxyType;
 import io.vertx.core.net.SelfSignedCertificate;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.FileSystemAccess;
@@ -51,6 +50,7 @@ import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.time.Instant;
@@ -473,6 +473,34 @@ public class Main {
             }
         }
 
+        if (config.getMediaProxy() != null && !config.getMediaProxy().isEmpty()) {
+            startTimer.touch("Setup media proxy");
+            ProxyOptions proxyOptions;
+            if (config.getProxyHost() != null && !config.getProxyHost().isBlank()) {
+                proxyOptions = new ProxyOptions()
+                        .setType(ProxyType.HTTP)
+                        .setHost(config.getProxyHost())
+                        .setPort(config.getProxyPort() > 0 ? config.getProxyPort() : 3128);
+            } else {
+                proxyOptions = null;
+            }
+
+            Map<String, ReadAheadProxyHandler> httpClientMap = new HashMap<>();
+            config.getMediaProxy().forEach((uri, target) -> {
+                try {
+                    ReadAheadProxyHandler readAheadProxyHandler =
+                            new ReadAheadProxyHandler(vertx,
+                                    new URI(target),
+                                    proxyOptions,
+                                    config.getProxyReadAhead());
+                    router.registerGetHandler(uri, readAheadProxyHandler);
+                    httpClientMap.put(uri, readAheadProxyHandler);
+                } catch (Exception ex) {
+                    LOG.warn("Failed to install Proxy for {}", uri, ex);
+                }
+            });
+            streamer.setPrefetchHttpClientMap(httpClientMap);
+        }
 
         startTimer.touch("SetupScheduler");
         scheduleManager.setup();
