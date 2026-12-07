@@ -32,14 +32,14 @@
   "devDependencies": {
     "@eslint/js": "^9.14.0",
     "@originjs/vite-plugin-commonjs": "^1.0.3",
-    "@vitejs/plugin-vue2": "^2.3.3",
+    "@vitejs/plugin-vue2": "^2.3.4",
     "@web/test-runner": "^1.0.1",
     "eslint": "^9.19.0",
     "eslint-plugin-vue": "^10.13.0",
     "vue-eslint-parser": "^10.4.2",
     "globals": "^17.15.0",
     "sass": "^1.83.1",
-    "vite": "^5.4.14",
+    "vite": "^7.3.8",
     "vite-plugin-auto-preload": "^0.1.1",
     "vite-plugin-favicons-inject": "^2.2.0"
   }
