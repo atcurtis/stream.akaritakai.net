@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import lombok.Builder;
 import lombok.Value;
 
+import java.util.Map;
+
 
 @Value
 @Builder
@@ -29,6 +31,11 @@ public class ConfigData {
   // Development mode local file client settings (where to fetch webroot/metadata/media)
   String webRootDir;
   String mediaRootDir;
+
+  Map<String, String> mediaProxy;
+  String proxyHost;
+  int proxyPort;
+  int proxyReadAhead;
 
   // Enable logging request info
   boolean logRequestInfo;
