@@ -1,5 +1,6 @@
 package net.akaritakai.stream.scheduling;
 
+import net.akaritakai.stream.db.DataSourceImpl;
 import net.akaritakai.stream.db.InitDB;
 import net.akaritakai.stream.scheduling.jobs.*;
 import org.quartz.*;
@@ -27,12 +28,11 @@ public final class SetupScheduler {
         schedulerProperties.setProperty("org.quartz.jobStore.driverDelegateClass", SqlLiteJDBCDelegate.class.getName());
         schedulerProperties.setProperty("org.quartz.jobStore.dataSource", "myDS");
         schedulerProperties.setProperty("org.quartz.jobStore.useProperties", "true");
-        schedulerProperties.setProperty("org.quartz.dataSource.myDS.driver", JDBC.class.getName());
-        schedulerProperties.setProperty("org.quartz.dataSource.myDS.URL", "jdbc:sqlite:scheduler.db");
+        schedulerProperties.setProperty("org.quartz.dataSource.myDS.connectionProvider.class", DataSourceImpl.class.getName());
         schedulerProperties.setProperty("org.quartz.scheduler.jmx.export", "true");
         schedulerProperties.setProperty("org.quartz.scheduler.jmx.objectName", "net.akaritakai.stream:type=Scheduler");
 
-        try (Connection connection = DriverManager.getConnection(schedulerProperties.getProperty("org.quartz.dataSource.myDS.URL"))) {
+        try (Connection connection = DriverManager.getConnection(DataSourceImpl.URL)) {
              InitDB.initAllTables(connection);
         }
 
@@ -42,6 +42,8 @@ public final class SetupScheduler {
     }
 
     public static void setup(Scheduler scheduler) throws SchedulerException {
+        LOG.info("setup common jobs");
+
         if (!scheduler.checkExists(JobKey.jobKey("ChatEnable"))) {
             scheduler.addJob(JobBuilder.newJob(ChatEnableJob.class).withIdentity("ChatEnable").storeDurably().build(), false);
         }

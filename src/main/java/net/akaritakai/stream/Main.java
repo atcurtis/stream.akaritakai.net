@@ -5,10 +5,9 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.ConsoleAppender;
+import io.opentelemetry.api.OpenTelemetry;
+import io.vertx.core.*;
 import io.vertx.core.Future;
-import io.vertx.core.Handler;
-import io.vertx.core.Promise;
-import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
@@ -17,6 +16,9 @@ import io.vertx.core.net.SelfSignedCertificate;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.FileSystemAccess;
 import io.vertx.ext.web.handler.StaticHandler;
+import io.vertx.micrometer.MicrometerMetricsOptions;
+import io.vertx.micrometer.VertxJmxMetricsOptions;
+import io.vertx.tracing.opentelemetry.OpenTelemetryTracingFactory;
 import net.akaritakai.stream.chat.Chat;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
@@ -56,11 +58,14 @@ import javax.management.ObjectName;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.net.MalformedURLException;
 import java.nio.channels.ClosedChannelException;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.jar.Attributes;
+import java.util.jar.Manifest;
 
 
 public class Main {
@@ -201,6 +206,7 @@ public class Main {
         CompletableFuture<Void> shutdown = new CompletableFuture<>();
         CountDownLatch shutdownLatch = new CountDownLatch(1);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            LOG.info("Shutdown hook invoked");
             shutdown.complete(null);
             try {
                 shutdownLatch.await();
@@ -239,6 +245,19 @@ public class Main {
 
     private void main0(TouchTimer startTimer, Namespace ns,
                       CompletableFuture<Void> shutdown, Stack<ShutdownAction> shutdownActions) throws Exception {
+        LOG.atInfo().setMessage("Starting {} {}").addArgument(version).addArgument(() -> {
+            try (InputStream is = getClass().getResourceAsStream("/META-INF/MANIFEST.MF")) {
+                if (is == null) {
+                    return "";
+                }
+                Manifest mf = new Manifest(is);
+                Attributes attr = mf.getMainAttributes();
+
+                return attr.getValue("Build-Time");
+            } catch (Exception e) {
+                return "";
+            }
+        }).log();
 
         sslApi = Optional.ofNullable(ns.getBoolean("sslApi")).orElse(false);
         sslMedia = Optional.ofNullable(ns.getBoolean("sslMedia")).orElse(false);
@@ -250,7 +269,10 @@ public class Main {
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
         Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
-        ssc.ifPresent(s -> shutdownActions.add(s::delete));
+        ssc.ifPresent(s -> {
+            LOG.info("deleting self-signed certificates");
+            shutdownActions.add(s::delete);
+        });
 
         ScriptEngine scriptEngine = new ScriptEngineManager().getEngineByMimeType("application/javascript");
         LOG.info("ScriptEngine: {}", scriptEngine);
@@ -259,7 +281,10 @@ public class Main {
         Scheduler scheduler = SetupScheduler.createFactory().getScheduler();
         Utils.set(scheduler, Config.KEY, config);
         startTimer.touch("scheduler created");
-        shutdownActions.add(scheduler::shutdown);
+        shutdownActions.add(() -> {
+            LOG.info("Shutting down scheduler");
+            scheduler.shutdown();
+        });
 
         CheckAuth auth = new CheckAuthImpl(
                 Optional.ofNullable(ns.getString("apiKey")).orElse(config.getApiKey()));
@@ -267,11 +292,24 @@ public class Main {
         ObjectName streamerName = new ObjectName("net.akaritakai.stream:type=Streamer");
         ObjectName chatManagerName = new ObjectName("net.akaritakai.stream:type=ChatManager");
 
-        Vertx vertx = Vertx.vertx().exceptionHandler(ex -> {
-            LOG.error("Exception", ex);
-        });
+        Promethe
+
+        Vertx vertx = Vertx.builder()
+                .withTracer(new OpenTelemetryTracingFactory(OpenTelemetry.noop()))
+                .withMetrics(new MicrometerMetricsOptions()
+                        .setJvmMetricsEnabled(true)
+                        .setJmxMetricsOptions(new VertxJmxMetricsOptions()
+                                .setEnabled(true)))
+                .build()
+                .exceptionHandler(ex -> {
+                    LOG.error("Exception", ex);
+                });
         shutdownExecutor = task -> vertx.executeBlocking(Executors.callable(task));
-        shutdownActions.add(() -> vertx.close().toCompletionStage().toCompletableFuture().join());
+        shutdownActions.add(() -> {
+            LOG.info("Shutting down vertx");
+            vertx.close().toCompletionStage().toCompletableFuture()
+                    .completeOnTimeout(null, 30, TimeUnit.SECONDS).join();
+        });
 
         router = new RouterHelper(vertx, sslApi);
 
@@ -413,7 +451,10 @@ public class Main {
                     startTimer.touch("http:listen done, port {}", httpServer.actualPort());
                     LOG.info("Started the http server on port {}", httpServer.actualPort());
                     httpPort[0] = httpServer.actualPort();
-                    shutdownActions.add(() -> httpServer.close().toCompletionStage().toCompletableFuture().join());
+                    shutdownActions.add(() -> {
+                        LOG.info("Shutting down httpServer");
+                        httpServer.close().toCompletionStage().toCompletableFuture().join();
+                    });
                     startHttp.complete();
                 })
                 .onFailure(ex -> {
@@ -431,7 +472,10 @@ public class Main {
                     startTimer.touch("https:listen done, port {}", httpsServer.actualPort());
                     LOG.info("Started the https server on port {}", httpsServer.actualPort());
                     httpPort[1] = httpsServer.actualPort();
-                    shutdownActions.add(() -> httpsServer.close().toCompletionStage().toCompletableFuture().join());
+                    shutdownActions.add(() -> {
+                        LOG.info("Shutting down httpsServer");
+                        httpsServer.close().toCompletionStage().toCompletableFuture().join();
+                    });
                     startHttps.complete();
                 })
                 .onFailure(ex -> {

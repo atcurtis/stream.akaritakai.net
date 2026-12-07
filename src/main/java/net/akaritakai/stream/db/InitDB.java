@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class InitDB {
     private static final Logger LOG = LoggerFactory.getLogger(InitDB.class);
 
-    private static final Pattern TABLENAME = Pattern.compile("^CREATE\\s+TABLE\\s+([\\w+])");
+    private static final Pattern TABLENAME = Pattern.compile("^CREATE\\s+TABLE\\s+(\\w+)");
 
     private static void initTable(Connection connection, String schema) throws SQLException {
         try (Statement stmt = connection.createStatement()) {
@@ -18,8 +18,9 @@ public class InitDB {
             if (m.find()) {
                 try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM " + m.group(1))) {
                     rs.next();
-                    LOG.debug("Found table {} with {} rows", m.group(1), rs.getLong(1));
+                    LOG.debug("Found table \"{}\" with {} rows", m.group(1), rs.getLong(1));
                 } catch (SQLException ex) {
+                    LOG.error("query exception for table \"{}\"", m.group(1));
                     stmt.executeUpdate(schema);
                 }
             } else {

@@ -17,14 +17,19 @@ import java.util.logging.Logger;
 public class DataSourceImpl implements DataSource, ConnectionProvider {
     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(DataSourceImpl.class);
 
+    public static final String URL;
     private static DataSourceImpl instance = null;
 
     private final HikariDataSource ds;
 
+    static {
+        URL = "jdbc:sqlite:scheduler.db";
+    }
+
     public DataSourceImpl() {
         SQLiteConfig sqliteConfig = new SQLiteConfig();
         SQLiteConnectionPoolDataSource sqliteDS = new SQLiteConnectionPoolDataSource(sqliteConfig);
-        sqliteDS.setUrl("jdbc:sqlite:scheduler.db");
+        sqliteDS.setUrl(URL);
 
         HikariConfig config = new HikariConfig();
         config.setDataSource(sqliteDS);
