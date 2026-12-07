@@ -1,5 +1,6 @@
 package net.akaritakai.stream.config;
 
+import net.akaritakai.stream.Main;
 import net.sourceforge.argparse4j.annotation.Arg;
 
 import java.io.File;
