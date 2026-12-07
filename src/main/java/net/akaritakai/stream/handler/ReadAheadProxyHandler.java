@@ -223,6 +223,11 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         }
 
         @Override
+        public @Nullable HostAndPort authority(boolean real) {
+            return authority();
+        }
+
+        @Override
         public @Nullable HostAndPort authority() {
             return new HostAndPort() {
                 @Override
