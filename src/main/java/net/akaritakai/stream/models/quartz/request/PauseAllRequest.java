@@ -15,6 +15,6 @@ public class PauseAllRequest {
     String key;
 
     @JsonPOJOBuilder(withPrefix = "")
-    public static class PauseTriggerRequestBuilder {
+    public static class PauseAllRequestBuilder {
     }
 }
