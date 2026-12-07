@@ -18,8 +18,22 @@
         <vertx.version>5.0.8</vertx.version>
         <script.extension></script.extension>
         <rhino.version>24.1.1</rhino.version>
-        <logback.version>1.5.20</logback.version>
+        <logback.version>1.5.34</logback.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Pin all netty modules (transitive via Vert.x 5, netty 4.2 line) to a patched release.
+                 Do not exclude netty-codec-http2: vertx-core needs it at runtime even for HTTP/1.1. -->
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>4.2.21.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -93,7 +107,7 @@
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>33.5.0-jre</version>
+            <version>33.7.2-jre</version>
         </dependency>
 
         <dependency>
@@ -142,7 +156,7 @@
             <!-- required by quartz-scheduler -->
             <groupId>com.mchange</groupId>
             <artifactId>c3p0</artifactId>
-            <version>0.11.2</version>
+            <version>0.14.0</version>
             <scope>runtime</scope>
         </dependency>
 
@@ -220,8 +234,8 @@
                         </goals>
                         <configuration>
                             <!-- See https://nodejs.org/en/download/ for latest node and npm (lts) versions -->
-                            <nodeVersion>v20.9.0</nodeVersion>
-                            <npmVersion>10.9.0</npmVersion>
+                            <nodeVersion>v24.23.0</nodeVersion>
+                            <npmVersion>11.21.3</npmVersion>
                         </configuration>
                     </execution>
 
