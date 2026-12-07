@@ -15,19 +15,20 @@
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.38</lombok.version>
-        <vertx.version>4.5.27</vertx.version>
+        <vertx.version>5.0.8</vertx.version>
+        <script.extension></script.extension>
         <rhino.version>24.1.1</rhino.version>
         <logback.version>1.5.34</logback.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- Pin all netty modules (transitive via Vert.x) to a patched release.
+            <!-- Pin all netty modules (transitive via Vert.x 5, netty 4.2 line) to a patched release.
                  Do not exclude netty-codec-http2: vertx-core needs it at runtime even for HTTP/1.1. -->
             <dependency>
                 <groupId>io.netty</groupId>
                 <artifactId>netty-bom</artifactId>
-                <version>4.1.139.Final</version>
+                <version>4.2.21.Final</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -58,6 +59,24 @@
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
             <version>2.0.17</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>jul-to-slf4j</artifactId>
+            <version>2.0.17</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.vertx</groupId>
+            <artifactId>vertx-micrometer-metrics</artifactId>
+            <version>${vertx.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-jmx</artifactId>
+            <version>1.16.3</version>
         </dependency>
 
         <dependency>
@@ -175,6 +194,20 @@
         </dependency>
 
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <script.extension>.bat</script.extension>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>
@@ -334,7 +367,7 @@
                         <goals><goal>run</goal></goals>
                         <configuration>
                             <target>
-                                <exec executable="${project.build.directory}/appassembler/bin/${project.name}" failOnError="true">
+                                <exec executable="${project.build.directory}${file.separator}appassembler${file.separator}bin${file.separator}${project.name}${script.extension}" failOnError="true">
                                     <arg value="--help"/>
                                 </exec>
                             </target>

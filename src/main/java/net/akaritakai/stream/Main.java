@@ -9,12 +9,19 @@ import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
-import io.vertx.core.http.*;
+import io.vertx.core.VertxOptions;
+import io.vertx.core.http.HttpHeaders;
+import io.vertx.core.http.HttpServer;
+import io.vertx.core.http.HttpServerOptions;
+import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.json.Json;
 import io.vertx.core.net.ProxyOptions;
 import io.vertx.core.net.ProxyType;
 import io.vertx.core.net.SelfSignedCertificate;
 import io.vertx.ext.web.RoutingContext;
+import io.vertx.micrometer.MicrometerMetricsFactory;
+import io.vertx.micrometer.MicrometerMetricsOptions;
+import io.vertx.micrometer.VertxJmxMetricsOptions;
 import io.vertx.ext.web.handler.FileSystemAccess;
 import io.vertx.ext.web.handler.StaticHandler;
 import net.akaritakai.stream.chat.ChatManager;
@@ -44,6 +51,7 @@ import net.sourceforge.argparse4j.inf.*;
 import org.quartz.SchedulerException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import javax.management.MBeanServer;
 import java.io.File;
@@ -68,6 +76,10 @@ public class Main {
         File cfg = new File("logback.xml");
         if (cfg.exists() && System.getProperty("logback.configurationFile") == null) {
             System.setProperty("logback.configurationFile", cfg.getAbsolutePath());
+        }
+        if (!SLF4JBridgeHandler.isInstalled()) {
+            SLF4JBridgeHandler.removeHandlersForRootLogger();
+            SLF4JBridgeHandler.install();
         }
         LOG = LoggerFactory.getLogger(Main.class);
     }
@@ -347,11 +359,24 @@ public class Main {
 
         CheckAuth auth = new CheckAuthImpl(opt.apiKey);
 
-        Vertx vertx = Vertx.vertx().exceptionHandler(ex -> {
-            LOG.error("Exception", ex);
-        });
+        Vertx vertx = Vertx.builder()
+                .with(new VertxOptions().setMetricsOptions(new MicrometerMetricsOptions()
+                        .setEnabled(true)
+                        .setJvmMetricsEnabled(true)
+                        .setJmxMetricsOptions(new VertxJmxMetricsOptions()
+                                .setEnabled(true)
+                                .setDomain("net.akaritakai.stream.vertx"))))
+                .withMetrics(new MicrometerMetricsFactory())
+                .build()
+                .exceptionHandler(ex -> {
+                    LOG.error("Exception", ex);
+                });
         shutdownExecutor = task -> vertx.executeBlocking(Executors.callable(task));
-        shutdownActions.add(() -> vertx.close().toCompletionStage().toCompletableFuture().join());
+        shutdownActions.add(() -> {
+            LOG.info("Shutting down vertx");
+            vertx.close().toCompletionStage().toCompletableFuture()
+                    .completeOnTimeout(null, 30, TimeUnit.SECONDS).join();
+        });
 
         TelemetryStore telemetryStore = new TelemetryStore();
         mBeanServer.registerMBean(telemetryStore, telemetryStoreName);
@@ -513,8 +538,7 @@ public class Main {
 
         ssc.ifPresent(selfSignedCertificate -> {
             httpsServerOptions.setSsl(true);
-            //noinspection deprecation
-            httpsServerOptions.setPemKeyCertOptions(selfSignedCertificate.keyCertOptions());
+            httpsServerOptions.setKeyCertOptions(selfSignedCertificate.keyCertOptions());
             httpsServerOptions.setTrustOptions(selfSignedCertificate.trustOptions());
         });
 
@@ -524,8 +548,8 @@ public class Main {
 
         startTimer.touch("createHttpServer");
         HttpServer httpServer = vertx.createHttpServer(httpServerOptions)
-                .requestHandler(router.router)
-                .listen(opt.port, bind, event -> {
+                .requestHandler(router.router);
+        httpServer.listen(opt.port, bind).onComplete(event -> {
                     if (event.succeeded()) {
                         startTimer.touch("http:listen done, port {}", event.result().actualPort());
                         LOG.info("Started the http server on port {}", event.result().actualPort());
@@ -537,12 +561,15 @@ public class Main {
                         startHttp.fail(event.cause());
                     }
                 });
-        shutdownActions.add(() -> httpServer.close().toCompletionStage().toCompletableFuture().join());
+        shutdownActions.add(() -> {
+            LOG.info("Shutting down httpServer");
+            httpServer.close().toCompletionStage().toCompletableFuture().join();
+        });
 
         startTimer.touch("createHttpsServer");
         HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
-                .requestHandler(router.sslRouter)
-                .listen(opt.sslPort, bind, event -> {
+                .requestHandler(router.sslRouter);
+        httpsServer.listen(opt.sslPort, bind).onComplete(event -> {
                     if (event.succeeded()) {
                         startTimer.touch("https:listen done, port {}", event.result().actualPort());
                         LOG.info("Started the https server on port {}", event.result().actualPort());
@@ -554,7 +581,10 @@ public class Main {
                         startHttps.fail(event.cause());
                     }
                 });
-        shutdownActions.add(() -> httpsServer.close().toCompletionStage().toCompletableFuture().join());
+        shutdownActions.add(() -> {
+            LOG.info("Shutting down httpsServer");
+            httpsServer.close().toCompletionStage().toCompletableFuture().join();
+        });
 
         Future.all(startHttp.future(), startHttps.future())
                 .onSuccess(event -> {
