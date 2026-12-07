@@ -1,6 +1,7 @@
 package net.akaritakai.stream.scheduling;
 
 import net.akaritakai.stream.models.quartz.JobEntry;
+import net.akaritakai.stream.models.quartz.JobExecution;
 import net.akaritakai.stream.models.quartz.KeyEntry;
 import net.akaritakai.stream.models.quartz.TriggerEntry;
 import net.akaritakai.stream.models.quartz.response.StatusResponse;
@@ -8,6 +9,8 @@ import org.quartz.*;
 
 import javax.management.NotificationEmitter;
 import javax.management.ObjectName;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -35,4 +38,20 @@ public interface ScheduleManagerMBean extends NotificationEmitter {
     Set<KeyEntry> getTriggerKeys(String groupPrefix) throws SchedulerException;
 
     TriggerEntry getTrigger(KeyEntry triggerKey) throws SchedulerException;
+
+    List<JobExecution> getCurrentlyExecutingJobs() throws SchedulerException;
+
+    void addJob(JobDetail jobDetail, boolean replace, boolean storeNonDurableWhileAwaitingScheduling) throws SchedulerException;
+
+    boolean deleteJobs(Set<KeyEntry> jobKeys) throws SchedulerException;
+
+    boolean interrupt(KeyEntry jobKey) throws SchedulerException;
+
+    void pauseJobs(Set<KeyEntry> jobKeys) throws SchedulerException;
+
+    void resetTriggerFromErrorState(KeyEntry triggerKey) throws SchedulerException;
+
+    void triggerJob(KeyEntry jobKey, Map<String, String> jobDataMap) throws SchedulerException;
+
+    Instant scheduleJob(Trigger trigger) throws SchedulerException;
 }
