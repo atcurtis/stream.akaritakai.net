@@ -24,7 +24,7 @@ export default [
   },
 
   js.configs.recommended,
-  ...pluginVue.configs['flat/essential'],
+  ...pluginVue.configs['flat/vue2-essential'],
 
   {
     name: 'app/browser-globals',
