@@ -12,6 +12,7 @@
       <th style="width: 25em">Quality</th>
       <th style="width: 25em">Bandwidth</th>
       <th style="width: 25em">Position</th>
+      <th style="width: 25em">Offset</th>
     </tr>
     <template v-for="t in telemetry">
       <tr>
@@ -28,6 +29,7 @@
           : Math.round(t.request.clientBandwidth / 1000) + " Kbps")
           : "" }}</td>
         <td>{{ t.request.videoPosition ? formatTime(t.request.videoPosition) : "" }}</td>
+        <td>{{ t.request.currentTime ? formatTime(t.request.currentTime) : "" }}</td>
       </tr>
     </template>
     </tbody>
