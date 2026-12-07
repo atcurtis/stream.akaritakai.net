@@ -51,6 +51,7 @@ public class TelemetryEventRequest {
   @JsonInclude(JsonInclude.Include.NON_NULL) String videoQuality;
   Long clientBandwidth;
   Double videoPosition;
+  Double currentTime;
 
   @JsonPOJOBuilder(withPrefix = "")
   public static class TelemetryEventRequestBuilder implements TelemetryEventRequestBuilderMixin {
