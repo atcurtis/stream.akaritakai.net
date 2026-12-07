@@ -25,10 +25,20 @@ public class ScheduleEntry {
         CRON,
     }
 
+    public enum IntervalType {
+        DAYS,
+        WEEKS,
+        MONTHS,
+        YEARS
+    }
+
     ScheduleType type;
 
     @JsonSerialize(converter = DurationToNumberConverter.class)
     Duration interval;
+
+    IntervalType intervalType;
+    Integer intervalValue;
 
     Integer repeatCount;
 
