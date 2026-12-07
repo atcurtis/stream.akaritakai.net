@@ -1,0 +1,52 @@
+# This workflow will build a Java project with Maven, and cache/restore any dependencies to improve the workflow execution time
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-java-with-maven
+
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+
+# see also https://github.com/marketplace/actions/automated-github-action-maven-version-bump
+
+name: Publish on release
+
+on:
+  release:
+    types: [created]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        server-id: github # Value of the distributionManagement/repository/id field of the pom.xml
+        settings-path: ${{ github.workspace }} # location for the settings.xml file
+
+    - name: Test Build with Maven
+      run: mvn -B package test --file pom.xml
+
+    - name: Publish Build with Maven
+      run: mvn -B --batch-mode clean deploy --file pom.xml
+      env:
+        GITHUB_TOKEN: ${{ github.GITHUB_TOKEN }}
+
+    - name: Package publish
+      run: |
+          cd ${{github.workspace}}/target
+          gh release upload ${{github.event.release.tag_name}} i*-bin.*
+      env:
+        GITHUB_TOKEN: ${{ github.GITHUB_TOKEN }}
+      shell: bash
