@@ -32,7 +32,7 @@
   "devDependencies": {
     "@eslint/js": "^9.14.0",
     "@originjs/vite-plugin-commonjs": "^1.0.3",
-    "@vitejs/plugin-vue2": "^2.3.3",
+    "@vitejs/plugin-vue2": "^2.3.4",
     "@web/test-runner": "^1.0.1",
     "eslint": "^9.19.0",
     "eslint-plugin-vue": "^10.13.0",
