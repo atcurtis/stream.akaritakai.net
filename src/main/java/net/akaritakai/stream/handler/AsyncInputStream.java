@@ -18,10 +18,10 @@ package net.akaritakai.stream.handler;
 import io.vertx.core.*;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.impl.Arguments;
-import io.vertx.core.logging.Logger;
-import io.vertx.core.logging.LoggerFactory;
 import io.vertx.core.streams.ReadStream;
 import io.vertx.core.streams.impl.InboundBuffer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -228,22 +228,14 @@ public class AsyncInputStream implements ReadStream<Buffer> {
 
         // ReadableByteChannel doesn't have a completion handler, so we wrap it into
         // an executeBlocking and use the future there
-        vertx.executeBlocking(future -> {
-            try {
-                Integer bytesRead = ch.read(buff);
-                future.complete(bytesRead);
-            } catch (Exception e) {
-                log.error(e);
-                future.fail(e);
-            }
-
-        }, res -> {
+        vertx.executeBlocking(() -> ch.read(buff)).onComplete(res -> {
 
             if (res.failed()) {
+                log.error("Read failed", res.cause());
                 context.runOnContext((v) -> handler.handle(Future.failedFuture(res.cause())));
             } else {
                 // Do the completed check
-                Integer bytesRead = (Integer) res.result();
+                Integer bytesRead = res.result();
                 if (bytesRead == -1) {
                     //End of file
                     context.runOnContext((v) -> {

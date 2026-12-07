@@ -15,7 +15,8 @@
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.38</lombok.version>
-        <vertx.version>4.5.13</vertx.version>
+        <vertx.version>5.0.8</vertx.version>
+        <script.extension></script.extension>
         <rhino.version>24.1.1</rhino.version>
         <logback.version>1.5.18</logback.version>
     </properties>
@@ -44,6 +45,24 @@
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
             <version>2.0.17</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>jul-to-slf4j</artifactId>
+            <version>2.0.17</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.vertx</groupId>
+            <artifactId>vertx-micrometer-metrics</artifactId>
+            <version>${vertx.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-jmx</artifactId>
+            <version>1.16.3</version>
         </dependency>
 
         <dependency>
@@ -148,6 +167,20 @@
         </dependency>
 
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <script.extension>.bat</script.extension>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>
@@ -307,7 +340,7 @@
                         <goals><goal>run</goal></goals>
                         <configuration>
                             <target>
-                                <exec executable="${project.build.directory}/appassembler/bin/${project.name}" failOnError="true">
+                                <exec executable="${project.build.directory}${file.separator}appassembler${file.separator}bin${file.separator}${project.name}${script.extension}" failOnError="true">
                                     <arg value="--help"/>
                                 </exec>
                             </target>
