@@ -5,6 +5,8 @@ Foo Bar
 Build Instructions
 ------------------
 
+    export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+    export PATH=$JAVA_HOME/bin:$PATH
     mvn clean package
 
 (note, bin packages are currently broken. Will investigate)
