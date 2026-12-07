@@ -4,26 +4,23 @@ import io.netty.handler.codec.DecoderResult;
 import io.vertx.core.*;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.*;
-import io.vertx.core.http.impl.HttpServerRequestInternal;
-import io.vertx.core.impl.ConcurrentHashSet;
-import io.vertx.core.impl.ContextInternal;
+import io.vertx.core.internal.http.HttpServerRequestInternal;
+import io.vertx.core.internal.ContextInternal;
 import io.vertx.core.net.HostAndPort;
 import io.vertx.core.net.NetSocket;
 import io.vertx.core.net.ProxyOptions;
-import io.vertx.core.net.SocketAddress;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.httpproxy.HttpProxy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nullable;
-import javax.net.ssl.SSLPeerUnverifiedException;
-import javax.security.cert.X509Certificate;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,7 +33,7 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
     private final URI _source;
     private final HttpClient _httpClient;
     private final HttpProxy _proxy;
-    private final ConcurrentHashSet<String> _prefetching = new ConcurrentHashSet<>();
+    private final Set<String> _prefetching = ConcurrentHashMap.newKeySet();
     private final int _readAhead;
 
     private static final WeakHashMap<ProxyOptions, HttpClient> HTTP_CLIENT = new WeakHashMap<>();
@@ -52,14 +49,13 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         synchronized (map) {
             _httpClient = map.computeIfAbsent(proxyOptions, options ->
                             vertx.createHttpClient(new HttpClientOptions()
-                                    .setMaxPoolSize(20)
                                     .setProxyOptions(options)
                                     .setSsl(useSsl)
-                                    .setTrustAll(true)));
+                                    .setTrustAll(true),
+                                    new PoolOptions().setHttp1MaxSize(20)));
         }
 
-        _proxy = HttpProxy.reverseProxy(_httpClient).originSelector(httpServerRequest ->
-                Future.succeededFuture(SocketAddress.inetSocketAddress(getPort(uri), uri.getHost())));
+        _proxy = HttpProxy.reverseProxy(_httpClient).origin(getPort(uri), uri.getHost());
     }
 
     public URI source() {
@@ -243,11 +239,6 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         }
 
         @Override
-        public @Nullable String host() {
-            return _source.getHost();
-        }
-
-        @Override
         public long bytesRead() {
             return routingContext.request().bytesRead();
         }
@@ -276,13 +267,6 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         @Override
         public MultiMap params(boolean semicolonIsNormalChar) {
             return routingContext.request().params(semicolonIsNormalChar);
-        }
-
-        @SuppressWarnings("removal")
-        @Override
-        @Deprecated
-        public X509Certificate[] peerCertificateChain() throws SSLPeerUnverifiedException {
-            return routingContext.request().peerCertificateChain();
         }
 
         @Override
@@ -385,8 +369,8 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         }
 
         @Override
-        public Context context() {
-            return (ContextInternal) ((HttpServerRequestInternal) routingContext.request()).context();
+        public ContextInternal context() {
+            return ((HttpServerRequestInternal) routingContext.request()).context();
         }
 
         @Override

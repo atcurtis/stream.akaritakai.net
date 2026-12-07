@@ -49,13 +49,13 @@ public class PrefetchMedia {
     public PrefetchMedia(Vertx vertx, ConfigData config, Map<String, ReadAheadProxyHandler> clientMap) {
         this(vertx, config, clientMap,
                 vertx.createHttpClient(new HttpClientOptions()
-                        .setMaxPoolSize(20)
                         .setSsl(false)
-                        .setTrustAll(true)),
+                        .setTrustAll(true),
+                        new PoolOptions().setHttp1MaxSize(20)),
                 vertx.createHttpClient(new HttpClientOptions()
-                        .setMaxPoolSize(20)
                         .setSsl(true)
-                        .setTrustAll(true)));
+                        .setTrustAll(true),
+                        new PoolOptions().setHttp1MaxSize(20)));
     }
 
     private PrefetchMedia(Vertx vertx, ConfigData config, Map<String, ReadAheadProxyHandler> clientMap,
@@ -206,13 +206,8 @@ public class PrefetchMedia {
         }
 
         @Override
-        public void write(Buffer data, Handler<AsyncResult<Void>> handler) {
-            handler.handle(Future.succeededFuture());
-        }
-
-        @Override
-        public void end(Handler<AsyncResult<Void>> handler) {
-            handler.handle(Future.succeededFuture());
+        public Future<Void> end() {
+            return Future.succeededFuture();
         }
 
         @Override
