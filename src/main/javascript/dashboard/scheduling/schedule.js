@@ -1,0 +1,127 @@
+// Turns the dashboard's trigger form into a /quartz/trigger/create request, and helps describe triggers.
+
+export const SET_VARIABLES = 'SetVariables';
+export const DEFAULT_TIME_ZONE = 'America/Los_Angeles';
+export const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const IGNORE_MISFIRE_POLICY = -1;
+
+function parseTime(time) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time || '');
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
+    throw new Error('Enter a time as HH:MM');
+  }
+  return {hour: Number(match[1]), minute: Number(match[2])};
+}
+
+function zoneOffsetMs(epochMs, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(epochMs));
+  const get = type => Number(parts.find(p => p.type === type).value);
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return asUtc - Math.floor(epochMs / 1000) * 1000;
+}
+
+/** Epoch milliseconds of a wall-clock date ('YYYY-MM-DD') and time ('HH:MM') in the given time zone. */
+export function zonedToEpochMs(date, time, timeZone) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+  if (!match) {
+    throw new Error('Enter a date as YYYY-MM-DD');
+  }
+  const {hour, minute} = parseTime(time);
+  const wall = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), hour, minute);
+  let guess = wall - zoneOffsetMs(wall, timeZone);
+  guess = wall - zoneOffsetMs(guess, timeZone);
+  return guess;
+}
+
+function cronAt(time, dayPart) {
+  const {hour, minute} = parseTime(time);
+  return `0 ${minute} ${hour} ${dayPart}`;
+}
+
+export function toCreateTriggerRequest(form) {
+  const timeZone = form.timeZone || DEFAULT_TIME_ZONE;
+  const request = {
+    triggerKey: {name: (form.name || '').trim(), group: (form.group || '').trim() || 'DEFAULT'},
+    jobKey: {name: form.job.name, group: form.job.group || 'DEFAULT'},
+    description: form.description || undefined,
+    priority: 5,
+    jobDataMap: {},
+  };
+  if (!request.triggerKey.name) {
+    throw new Error('Enter a trigger name');
+  }
+  for (const {key, value} of form.data || []) {
+    const name = (key || '').trim();
+    if (name) {
+      request.jobDataMap[name] = value == null ? '' : String(value);
+    }
+  }
+  switch (form.when) {
+    case 'once':
+      request.schedule = {type: 'SIMPLE'};
+      request.startAt = zonedToEpochMs(form.date, form.time, timeZone);
+      break;
+    case 'daily':
+      request.schedule = {type: 'CRON', cronExpression: cronAt(form.time, '* * ?'), timeZone};
+      break;
+    case 'weekly': {
+      const days = DAYS.filter(day => (form.days || []).includes(day));
+      if (days.length === 0) {
+        throw new Error('Pick at least one day');
+      }
+      request.schedule = {type: 'CRON', cronExpression: cronAt(form.time, `? * ${days.join(',')}`), timeZone};
+      break;
+    }
+    case 'cron':
+      if (!(form.cron || '').trim()) {
+        throw new Error('Enter a cron expression');
+      }
+      request.schedule = {type: 'CRON', cronExpression: form.cron.trim(), timeZone};
+      break;
+    default:
+      throw new Error('Pick when the trigger fires');
+  }
+  if (form.job.name === SET_VARIABLES) {
+    // Missed changes are applied late, one at a time, in scheduled order.
+    request.schedule.misfireInstruction = IGNORE_MISFIRE_POLICY;
+  }
+  return request;
+}
+
+export function formatLocal(epochMs) {
+  return epochMs == null ? '' : new Date(epochMs).toLocaleString();
+}
+
+export function describeSchedule(trigger) {
+  switch (trigger.scheduleType) {
+    case 'CRON':
+      return `cron ${trigger.cronExpression}` + (trigger.timeZone ? ` (${trigger.timeZone})` : '');
+    case 'SIMPLE':
+      if (trigger.repeatCount === 0) {
+        return `once ${formatLocal(trigger.startTime)}`;
+      }
+      return `every ${Math.round(trigger.repeatInterval / 1000)}s`
+        + (trigger.repeatCount > 0 ? `, ${trigger.repeatCount + 1} times` : '');
+    case 'CALENDAR':
+      return `every ${trigger.repeatIntervalValue} ${String(trigger.repeatIntervalUnit).toLowerCase()}`;
+    default:
+      return trigger.scheduleType || '';
+  }
+}
+
+function sameKey(a, b) {
+  return !!a && !!b && a.name === b.name && (a.group || 'DEFAULT') === (b.group || 'DEFAULT');
+}
+
+/** Triggers whose next fire time is within windowMs of nextFireMs, other than excludeKey. */
+export function nearbyTriggers(nextFireMs, triggers, excludeKey, windowMs = 60000) {
+  if (nextFireMs == null) {
+    return [];
+  }
+  return (triggers || []).filter(t => t.nextFireTime != null
+    && !sameKey(t.key, excludeKey)
+    && Math.abs(t.nextFireTime - nextFireMs) <= windowMs);
+}

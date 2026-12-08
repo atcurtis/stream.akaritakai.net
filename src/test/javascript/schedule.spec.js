@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers}
+  from '../../main/javascript/dashboard/scheduling/schedule.js';
+
+const base = {
+  name: 'lineup', group: '', job: {name: 'SetVariables', group: 'DEFAULT'}, description: '',
+  when: 'once', date: '2026-12-10', time: '17:00', days: [], cron: '',
+  timeZone: 'America/Los_Angeles', data: [{key: 'slot1.title', value: 'Kuma EP 7'}],
+};
+
+test('onceUsesZoneForStartAt', () => {
+  assert.equal(zonedToEpochMs('2026-12-10', '17:00', 'America/Los_Angeles'), Date.UTC(2026, 11, 11, 1, 0));
+});
+
+test('onceAcrossDst', () => {
+  assert.equal(zonedToEpochMs('2026-07-09', '17:00', 'America/Los_Angeles'), Date.UTC(2026, 6, 10, 0, 0));
+});
+
+test('onceBuildsSimpleTriggerAtZonedTime', () => {
+  const req = toCreateTriggerRequest(base);
+  assert.deepEqual(req.triggerKey, {name: 'lineup', group: 'DEFAULT'});
+  assert.deepEqual(req.jobKey, {name: 'SetVariables', group: 'DEFAULT'});
+  assert.equal(req.schedule.type, 'SIMPLE');
+  assert.equal(req.schedule.interval, undefined);
+  assert.equal(req.startAt, Date.UTC(2026, 11, 11, 1, 0));
+  assert.deepEqual(req.jobDataMap, {'slot1.title': 'Kuma EP 7'});
+  assert.equal(req.priority, 5);
+});
+
+test('dailyBecomesCron', () => {
+  const req = toCreateTriggerRequest({...base, when: 'daily', time: '09:30'});
+  assert.equal(req.schedule.type, 'CRON');
+  assert.equal(req.schedule.cronExpression, '0 30 9 * * ?');
+  assert.equal(req.schedule.timeZone, 'America/Los_Angeles');
+  assert.equal(req.startAt, undefined);
+});
+
+test('weeklyBecomesCronInZone', () => {
+  const req = toCreateTriggerRequest({...base, when: 'weekly', days: ['THU'], time: '17:00'});
+  assert.equal(req.schedule.cronExpression, '0 0 17 ? * THU');
+  assert.equal(req.schedule.timeZone, 'America/Los_Angeles');
+  const two = toCreateTriggerRequest({...base, when: 'weekly', days: ['THU', 'MON'], time: '17:05'});
+  assert.equal(two.schedule.cronExpression, '0 5 17 ? * MON,THU');
+});
+
+test('weeklyRequiresADay', () => {
+  assert.throws(() => toCreateTriggerRequest({...base, when: 'weekly', days: []}), /day/);
+});
+
+test('cronPassesThrough', () => {
+  const req = toCreateTriggerRequest({...base, when: 'cron', cron: '0 0 12 ? * SUN'});
+  assert.equal(req.schedule.cronExpression, '0 0 12 ? * SUN');
+});
+
+test('setVariablesGetsIgnoreMisfire', () => {
+  assert.equal(toCreateTriggerRequest(base).schedule.misfireInstruction, -1);
+  assert.equal(toCreateTriggerRequest({...base, when: 'weekly', days: ['THU']}).schedule.misfireInstruction, -1);
+  const other = toCreateTriggerRequest({...base, job: {name: 'ChatSend', group: 'DEFAULT'}});
+  assert.equal(other.schedule.misfireInstruction, undefined);
+});
+
+test('emptyDataKeysDropped', () => {
+  const req = toCreateTriggerRequest({...base, data: [{key: '', value: 'x'}, {key: ' a ', value: '1'}]});
+  assert.deepEqual(req.jobDataMap, {a: '1'});
+});
+
+test('describeScheduleCoversTypes', () => {
+  assert.equal(describeSchedule({scheduleType: 'CRON', cronExpression: '0 0 17 ? * THU', timeZone: 'America/Los_Angeles'}),
+    'cron 0 0 17 ? * THU (America/Los_Angeles)');
+  assert.match(describeSchedule({scheduleType: 'SIMPLE', repeatCount: 0, startTime: Date.UTC(2026, 11, 11, 1)}), /^once /);
+  assert.equal(describeSchedule({scheduleType: 'SIMPLE', repeatCount: -1, repeatInterval: 30000}), 'every 30s');
+  assert.equal(describeSchedule({scheduleType: 'CALENDAR', repeatIntervalValue: 2, repeatIntervalUnit: 'WEEK'}), 'every 2 week');
+});
+
+test('nearbyFindsWithin60s', () => {
+  const t0 = Date.UTC(2026, 11, 11, 1, 0);
+  const triggers = [
+    {key: {name: 'a', group: 'DEFAULT'}, nextFireTime: t0 + 59000},
+    {key: {name: 'b', group: 'DEFAULT'}, nextFireTime: t0 + 61000},
+    {key: {name: 'self', group: 'DEFAULT'}, nextFireTime: t0},
+    {key: {name: 'none', group: 'DEFAULT'}, nextFireTime: null},
+  ];
+  const found = nearbyTriggers(t0, triggers, {name: 'self', group: 'DEFAULT'});
+  assert.deepEqual(found.map(t => t.key.name), ['a']);
+});
