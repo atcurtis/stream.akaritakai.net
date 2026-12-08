@@ -14,6 +14,7 @@
       <template #cell(nextFireTime)="data">{{ formatLocal(data.value) }}</template>
       <template #cell(state)="data">
         <b-badge :variant="stateVariant(data.value)">{{ data.value }}</b-badge>
+        <b-badge v-if="data.item.running && data.value !== 'RUNNING'" variant="info" class="ml-1">running</b-badge>
       </template>
       <template #cell(actions)="data">
         <b-button v-if="data.item.state === 'NORMAL'" size="sm" variant="outline-secondary" class="mr-1"
@@ -22,7 +23,9 @@
                   @click="act('/quartz/trigger/resume', data.item, 'Resumed')">Resume</b-button>
         <b-button v-if="data.item.state === 'ERROR'" size="sm" variant="outline-warning" class="mr-1"
                   @click="reset(data.item)">Reset</b-button>
-        <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
+        <b-button v-if="data.item.canInterrupt" size="sm" variant="outline-warning" class="mr-1"
+                  @click="interrupt(data.item)">Interrupt</b-button>
+        <b-button v-if="data.item.canDelete" size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
       <template #row-details="data">
         <dl class="row mb-0 small">
@@ -46,7 +49,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {describeSchedule, formatLocal} from './scheduling/schedule.js';
+  import {describeSchedule, formatLocal, triggerRows} from './scheduling/schedule.js';
   import QuartzTriggerForm from './QuartzTriggerForm.vue';
   import QuartzHistory from './QuartzHistory.vue';
 
@@ -78,16 +81,18 @@
         return key ? `${key.group}.${key.name}` : '';
       },
       stateVariant(state) {
-        return {NORMAL: 'success', PAUSED: 'secondary', ERROR: 'danger', BLOCKED: 'warning'}[state] || 'light';
+        return {NORMAL: 'success', PAUSED: 'secondary', ERROR: 'danger', BLOCKED: 'warning', RUNNING: 'info'}[state]
+          || 'light';
       },
       showResult(success, message) {
         this.$emit('showResult', {success, message});
       },
       refresh() {
         this.loading = true;
-        return Promise.all([post(this.$store, '/quartz/triggers'), post(this.$store, '/quartz/jobs')])
-          .then(([triggerData, jobData]) => {
-            this.triggers = (triggerData.triggers || [])
+        return Promise.all([post(this.$store, '/quartz/triggers'), post(this.$store, '/quartz/jobs'),
+          post(this.$store, '/quartz/current')])
+          .then(([triggerData, jobData, current]) => {
+            this.triggers = triggerRows(triggerData.triggers || [], current.jobs, jobData.jobs)
               .map(t => ({...t, id: this.keyText(t.key)}))
               .sort((a, b) => (a.nextFireTime || Infinity) - (b.nextFireTime || Infinity));
             this.jobs = (jobData.jobs || []).sort((a, b) => this.keyText(a.key).localeCompare(this.keyText(b.key)));
@@ -108,6 +113,13 @@
         return post(this.$store, path, {triggerKeys: [trigger.key]})
           .then(result => this.showResult(result === 'OK',
             `${verb} ${trigger.key.name}` + (result === 'OK' ? '' : `: ${result} (it may no longer exist)`)))
+          .catch(error => this.showResult(false, errorMessage(error)))
+          .finally(() => this.refresh());
+      },
+      interrupt(trigger) {
+        return post(this.$store, '/quartz/job/interrupt', {jobKey: trigger.job})
+          .then(result => this.showResult(result === 'OK', result === 'OK'
+            ? `Interrupted ${trigger.job.name}` : `${trigger.job.name} is no longer running`))
           .catch(error => this.showResult(false, errorMessage(error)))
           .finally(() => this.refresh());
       },

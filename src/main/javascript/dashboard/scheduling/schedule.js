@@ -95,8 +95,9 @@ export function toCreateTriggerRequest(form, now = Date.now()) {
   return request;
 }
 
+/** A local date and time; blank when there is none (bootstrap-vue passes '' for an empty cell). */
 export function formatLocal(epochMs) {
-  return epochMs == null ? '' : new Date(epochMs).toLocaleString();
+  return typeof epochMs === 'number' && Number.isFinite(epochMs) ? new Date(epochMs).toLocaleString() : '';
 }
 
 /** A job run time: "42 ms", "1.5 s", or "2m 05s" from a minute up; blank when there is none. */
@@ -166,4 +167,25 @@ export function todayIn(timeZone, now = Date.now()) {
 /** A select-option value for a job or trigger key; unambiguous even when names contain dots. */
 export function keyId(key) {
   return JSON.stringify([key.group || 'DEFAULT', key.name]);
+}
+
+/**
+ * Trigger table rows, marked with whether their job is running now (from /quartz/current).
+ * A running trigger with no future fires shows RUNNING rather than Quartz's COMPLETE, and offers
+ * Interrupt (when its job allows it) instead of Delete, as there is nothing left to delete.
+ */
+export function triggerRows(triggers, executions, jobs) {
+  const running = new Set((executions || []).filter(e => e.trigger && e.trigger.key).map(e => keyId(e.trigger.key)));
+  const interruptible = new Set((jobs || []).filter(j => j.interruptible).map(j => keyId(j.key)));
+  return triggers.map(trigger => {
+    const isRunning = running.has(keyId(trigger.key));
+    const finished = trigger.nextFireTime == null;
+    return {
+      ...trigger,
+      state: isRunning && finished ? 'RUNNING' : trigger.state,
+      running: isRunning,
+      canDelete: !(isRunning && finished),
+      canInterrupt: isRunning && trigger.job != null && interruptible.has(keyId(trigger.job)),
+    };
+  });
 }

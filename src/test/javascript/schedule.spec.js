@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration}
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -132,4 +132,49 @@ test('formatDurationIsBlankForTheEmptyCellValue', () => {
   // bootstrap-vue hands a cell slot '' when the row has no value.
   assert.equal(formatDuration(''), '');
   assert.equal(formatDuration('abc'), '');
+});
+
+test('formatLocalIsBlankWithoutATime', () => {
+  // bootstrap-vue hands a cell slot '' when the row has no value.
+  assert.equal(formatLocal(''), '');
+  assert.equal(formatLocal(null), '');
+  assert.equal(formatLocal(undefined), '');
+  assert.notEqual(formatLocal(Date.UTC(2026, 11, 8)), '');
+});
+
+const once = {key: {name: 'once', group: 'g'}, job: {name: 'ChatEnable', group: 'DEFAULT'},
+  state: 'COMPLETE', nextFireTime: null};
+const cron = {key: {name: 'nightly', group: 'g'}, job: {name: 'StreamPlay', group: 'DEFAULT'},
+  state: 'NORMAL', nextFireTime: 1_900_000_000_000};
+const jobs = [{key: {name: 'ChatEnable', group: 'DEFAULT'}, interruptible: true},
+  {key: {name: 'StreamPlay', group: 'DEFAULT'}, interruptible: true}];
+const runningOf = (...triggers) => triggers.map(t => ({trigger: {key: t.key}}));
+
+test('triggerRowsShowARunningOneShotTriggerAsRunningWithoutDelete', () => {
+  const [row] = triggerRows([once], runningOf(once), jobs);
+  assert.equal(row.state, 'RUNNING');
+  assert.equal(row.running, true);
+  assert.equal(row.canDelete, false);
+  assert.equal(row.canInterrupt, true);
+});
+
+test('triggerRowsKeepARunningRepeatingTriggersStateAndDelete', () => {
+  const [row] = triggerRows([cron], runningOf(cron), jobs);
+  assert.equal(row.state, 'NORMAL');
+  assert.equal(row.running, true);
+  assert.equal(row.canDelete, true);
+  assert.equal(row.canInterrupt, true);
+});
+
+test('triggerRowsLeaveIdleTriggersAlone', () => {
+  const [row] = triggerRows([once], [], jobs);
+  assert.equal(row.state, 'COMPLETE');
+  assert.equal(row.running, false);
+  assert.equal(row.canDelete, true);
+  assert.equal(row.canInterrupt, false);
+});
+
+test('triggerRowsOfferNoInterruptForAJobThatCannotBeInterrupted', () => {
+  const [row] = triggerRows([once], runningOf(once), [{key: {name: 'ChatEnable', group: 'DEFAULT'}, interruptible: false}]);
+  assert.equal(row.canInterrupt, false);
 });
