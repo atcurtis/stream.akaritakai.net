@@ -31,22 +31,9 @@ public class SetVariablesJob extends AbstractJob {
             if (DELETE.equals(value)) {
                 state.remove(name);
             } else {
-                state.put(name, keepType(state.get(name), String.valueOf(value)));
+                state.put(name, VariableCodec.keepType(state.get(name), String.valueOf(value)));
             }
         });
-    }
-
-    private static Object keepType(Object current, String text) {
-        String type = current instanceof Boolean ? VariableCodec.BOOLEAN
-                : current instanceof Number ? VariableCodec.NUMBER : null;
-        if (type == null) {
-            return text;
-        }
-        try {
-            return VariableCodec.encode(type, text);
-        } catch (IllegalArgumentException e) {
-            return text;
-        }
     }
 
     @Override
