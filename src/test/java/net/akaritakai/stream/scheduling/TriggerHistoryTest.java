@@ -150,4 +150,58 @@ public class TriggerHistoryTest {
             assertNull(rows.get(0).getError());
         }
     }
+
+    @Test
+    public void migrateFailingMidRebuildKeepsOldTable() throws Exception {
+        java.io.File file = java.io.File.createTempFile("history-migrate-fail-", ".db");
+        file.deleteOnExit();
+        try (Connection conn = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+             java.sql.Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("CREATE TABLE QRTZ_TRIGGERS (SCHED_NAME VARCHAR(120), TRIGGER_NAME VARCHAR(200),"
+                    + " TRIGGER_GROUP VARCHAR(200), PRIMARY KEY (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP))");
+            stmt.executeUpdate("CREATE TABLE HISTORY_TRIGGERS (EVENT_TIMESTAMP INTEGER NOT NULL,"
+                    + "SCHED_NAME VARCHAR(120) NOT NULL,TRIGGER_NAME VARCHAR(200) NOT NULL,"
+                    + "TRIGGER_GROUP VARCHAR(200) NOT NULL,INSTANCE_ID VARCHAR(200),REASON VARCHAR(30),"
+                    + "RESULT VARCHAR(200),PRIMARY KEY (EVENT_TIMESTAMP),"
+                    + "FOREIGN KEY (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)"
+                    + " REFERENCES QRTZ_TRIGGERS(SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP))");
+            stmt.executeUpdate("INSERT INTO HISTORY_TRIGGERS VALUES (1000,'S','old','g','i1','FIRED',NULL)");
+
+            // Fail the last step of the rebuild, as a crash between DROP and RENAME would.
+            Connection failing = failOn(conn, "RENAME");
+            assertThrows(java.sql.SQLException.class, () -> PersistentTriggerHistoryPlugin.migrate(failing));
+
+            try (java.sql.ResultSet rs = stmt.executeQuery("SELECT TRIGGER_NAME FROM HISTORY_TRIGGERS")) {
+                assertTrue("old table should survive", rs.next());
+                assertEquals("old", rs.getString(1));
+            }
+
+            PersistentTriggerHistoryPlugin.migrate(conn);
+            assertEquals(1, PersistentTriggerHistoryPlugin.readHistory(conn, 10).size());
+        }
+    }
+
+    /** Wraps a connection so statements whose SQL contains {@code marker} throw. */
+    private static Connection failOn(Connection conn, String marker) {
+        return (Connection) java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                    Object result = method.invoke(conn, args);
+                    if (result instanceof java.sql.Statement && !(result instanceof java.sql.PreparedStatement)) {
+                        java.sql.Statement real = (java.sql.Statement) result;
+                        return java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                                new Class<?>[] {java.sql.Statement.class}, (p, m, a) -> {
+                                    if (m.getName().startsWith("execute") && a != null
+                                            && String.valueOf(a[0]).contains(marker)) {
+                                        throw new java.sql.SQLException("simulated failure");
+                                    }
+                                    try {
+                                        return m.invoke(real, a);
+                                    } catch (java.lang.reflect.InvocationTargetException e) {
+                                        throw e.getCause();
+                                    }
+                                });
+                    }
+                    return result;
+                });
+    }
 }

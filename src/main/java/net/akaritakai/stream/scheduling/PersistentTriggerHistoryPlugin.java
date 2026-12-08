@@ -82,7 +82,9 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
      */
     static void migrate(Connection conn) throws SQLException {
         boolean autoCommit = conn.getAutoCommit();
-        conn.setAutoCommit(true);
+        // One transaction (SQLite DDL is transactional): a failure mid-rebuild leaves the old table intact.
+        conn.setAutoCommit(false);
+        boolean committed = false;
         try (Statement stmt = conn.createStatement()) {
             if (!tableExists(conn, "HISTORY_TRIGGERS")) {
                 stmt.executeUpdate(String.format(CREATE_TABLE, "HISTORY_TRIGGERS"));
@@ -106,7 +108,12 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS IDX_HISTORY_TRIGGER "
                     + "ON HISTORY_TRIGGERS (SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP)");
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS IDX_HISTORY_INSTANCE ON HISTORY_TRIGGERS (INSTANCE_ID)");
+            conn.commit();
+            committed = true;
         } finally {
+            if (!committed) {
+                conn.rollback();
+            }
             conn.setAutoCommit(autoCommit);
         }
     }
