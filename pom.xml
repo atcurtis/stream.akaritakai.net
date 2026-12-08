@@ -407,6 +407,13 @@
             <resource>
                 <directory>target/generated-resources</directory>
             </resource>
+            <!-- JavaScript run alongside users' scripts, such as the console prelude -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <includes>
+                    <include>net/akaritakai/stream/script/*.js</include>
+                </includes>
+            </resource>
         </resources>
     </build>
     <distributionManagement>
