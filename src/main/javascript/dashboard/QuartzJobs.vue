@@ -1,7 +1,7 @@
 <template>
   <div class="text-left">
     <div class="d-flex mb-2">
-      <b-button variant="outline-secondary" class="mr-2" @click="refresh">Refresh</b-button>
+      <b-button variant="outline-secondary" class="mr-2" @click="refresh()">Refresh</b-button>
       <b-button variant="primary" class="mr-2" @click="openScriptJob">New script job</b-button>
       <b-button variant="outline-primary" @click="openAdvanced">New job (advanced)</b-button>
     </div>
@@ -69,6 +69,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
+  import {followSchedulerEvents} from './scheduling/events.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
   const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'StreamPlay', 'StreamStop', 'SetVariables'];
@@ -95,6 +96,7 @@
       return {
         jobs: [],
         loading: false,
+        stopEvents: null,
         runJob: null,
         runData: [],
         scripts: [],
@@ -120,6 +122,13 @@
     },
     mounted() {
       this.refresh();
+      // Refresh whenever the scheduler reports a change, such as a job starting or finishing.
+      this.stopEvents = followSchedulerEvents(this.$store, () => this.refresh({quiet: true}));
+    },
+    beforeDestroy() {
+      if (this.stopEvents) {
+        this.stopEvents();
+      }
     },
     methods: {
       shortClass(name) {
@@ -131,8 +140,9 @@
       showResult(success, message) {
         this.$emit('showResult', {success, message});
       },
-      refresh() {
-        this.loading = true;
+      /** quiet: a background refresh, which neither shows the busy state nor reports errors. */
+      refresh({quiet = false} = {}) {
+        this.loading = !quiet;
         return Promise.all([post(this.$store, '/quartz/jobs'), post(this.$store, '/quartz/current')])
           .then(([jobData, current]) => {
             const running = new Set((current.jobs || []).map(j => keyText(j.jobDetail && j.jobDetail.key)));
@@ -140,7 +150,11 @@
               .map(job => ({...job, id: keyText(job.key), running: running.has(keyText(job.key))}))
               .sort((a, b) => a.id.localeCompare(b.id));
           })
-          .catch(error => this.showResult(false, errorMessage(error)))
+          .catch(error => {
+            if (!quiet) {
+              this.showResult(false, errorMessage(error));
+            }
+          })
           .finally(() => { this.loading = false; });
       },
       act(path, job, verb) {

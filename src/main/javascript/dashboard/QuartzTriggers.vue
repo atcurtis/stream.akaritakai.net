@@ -50,11 +50,9 @@
 <script>
   import {post, errorMessage} from './scheduling/api.js';
   import {describeSchedule, formatLocal, triggerRows, keepExpanded} from './scheduling/schedule.js';
+  import {followSchedulerEvents} from './scheduling/events.js';
   import QuartzTriggerForm from './QuartzTriggerForm.vue';
   import QuartzHistory from './QuartzHistory.vue';
-
-  /** How often the table refreshes itself while it is open. */
-  const POLL_MS = 5000;
 
   export default {
     name: 'quartz-triggers',
@@ -64,7 +62,7 @@
         triggers: [],
         jobs: [],
         loading: false,
-        pollTimer: null,
+        stopEvents: null,
         fields: [
           {key: 'trigger'},
           {key: 'job'},
@@ -76,11 +74,14 @@
       };
     },
     mounted() {
-      this.refresh().finally(() => this.schedulePoll());
+      this.refresh();
+      // Refresh whenever the scheduler reports a change, while the tab is open.
+      this.stopEvents = followSchedulerEvents(this.$store, () => this.refresh({quiet: true}));
     },
     beforeDestroy() {
-      clearTimeout(this.pollTimer);
-      this.pollTimer = null;
+      if (this.stopEvents) {
+        this.stopEvents();
+      }
     },
     methods: {
       describeSchedule,
@@ -94,18 +95,6 @@
       },
       showResult(success, message) {
         this.$emit('showResult', {success, message});
-      },
-      /** Refreshes again after POLL_MS, then keeps going until the tab closes. Skipped while the page is hidden. */
-      schedulePoll() {
-        clearTimeout(this.pollTimer);
-        this.pollTimer = setTimeout(() => {
-          const poll = document.hidden ? Promise.resolve() : this.refresh({quiet: true});
-          poll.finally(() => {
-            if (this.pollTimer !== null) {
-              this.schedulePoll();
-            }
-          });
-        }, POLL_MS);
       },
       /** quiet: a background refresh, which neither shows the busy state nor reports errors. */
       refresh({quiet = false} = {}) {

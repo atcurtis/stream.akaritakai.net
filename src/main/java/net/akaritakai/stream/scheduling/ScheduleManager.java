@@ -131,6 +131,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/resumeAll", new ResumeAllHandler(vertx, auth));
 
         router.registerPostApiHandler("/quartz/history", new HistoryHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/events", new SchedulerEventsHandler(vertx, auth, SchedulerEvents.GLOBAL));
         router.registerPostApiHandler("/quartz/jobs", new JobsHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/current", new ExecutingJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/create", new CreateJobHandler(vertx, auth));
@@ -409,6 +410,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         Utils.set(_scheduler, StateStoreMBean.KEY, stateStoreName);
         Utils.set(_scheduler, ChatManagerMBean.KEY, chatManagerName);
         Utils.set(_scheduler, Config.KEY, config);
+        SchedulerEvents.GLOBAL.attach(_scheduler);
         shutdownActions.add(_scheduler::shutdown);
         _scheduler.start();
         triggerIfExists("start");
