@@ -20,7 +20,9 @@ public class BuiltInJobsTest {
             "ChatSend", new String[]{"ChatMessageType", "nickname", "message"},
             "StreamPlay", new String[]{"streamName", "seekTime", "delay", "startAt"},
             "StreamStop", new String[]{},
-            "SetVariables", new String[]{"__delete__"});
+            "SetVariables", new String[]{"__delete__"},
+            "Script", new String[]{"scriptName", "scriptGroup"},
+            "DoesNothing", new String[]{});
 
     @Test
     public void everyBuiltInJobDescribesItselfAndItsParameters() throws Exception {
