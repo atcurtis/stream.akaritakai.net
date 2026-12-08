@@ -299,26 +299,32 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         return builder.build();
     }
 
+    /** A running job, for the API. */
+    static JobExecution jobExecution(JobExecutionContext job) {
+        return JobExecution.builder()
+                .trigger(job.getTrigger() == null ? null : triggerEntry(job.getTrigger(), null))
+                .recovering(job.isRecovering())
+                .recoveringTriggerKey(job.isRecovering() ? keyEntry(job.getRecoveringTriggerKey()) : null)
+                .refireCount(job.getRefireCount())
+                .mergedJobDataMap(jobDataMap(job.getMergedJobDataMap()))
+                .jobDetail(jobEntry(job.getJobDetail()))
+                .jobInstance(String.valueOf(job.getJobInstance()))
+                .fireTime(toInstant(job.getFireTime()))
+                .scheduledFireTime(toInstant(job.getScheduledFireTime()))
+                .previousFireTime(toInstant(job.getPreviousFireTime()))
+                .nextFireTime(toInstant(job.getNextFireTime()))
+                .fireInstanceId(job.getFireInstanceId())
+                .result(job.getResult() == null ? null : String.valueOf(job.getResult()))
+                .jobRunTime(job.getJobRunTime() >= 0
+                        ? Duration.ofMillis(job.getJobRunTime())
+                        : Duration.between(job.getFireTime().toInstant(), Instant.now()))
+                .build();
+    }
+
     @Override
     public List<JobExecution> getCurrentlyExecutingJobs() throws SchedulerException {
         return _scheduler.getCurrentlyExecutingJobs().stream()
-                .map(job -> JobExecution.builder()
-                        .recovering(job.isRecovering())
-                        .recoveringTriggerKey(job.isRecovering() ? keyEntry(job.getRecoveringTriggerKey()) : null)
-                        .refireCount(job.getRefireCount())
-                        .mergedJobDataMap(jobDataMap(job.getMergedJobDataMap()))
-                        .jobDetail(jobEntry(job.getJobDetail()))
-                        .jobInstance(String.valueOf(job.getJobInstance()))
-                        .fireTime(toInstant(job.getFireTime()))
-                        .scheduledFireTime(toInstant(job.getScheduledFireTime()))
-                        .previousFireTime(toInstant(job.getPreviousFireTime()))
-                        .nextFireTime(toInstant(job.getNextFireTime()))
-                        .fireInstanceId(job.getFireInstanceId())
-                        .result(job.getResult() == null ? null : String.valueOf(job.getResult()))
-                        .jobRunTime(job.getJobRunTime() >= 0
-                                ? Duration.ofMillis(job.getJobRunTime())
-                                : Duration.between(job.getFireTime().toInstant(), Instant.now()))
-                        .build())
+                .map(ScheduleManager::jobExecution)
                 .collect(Collectors.toList());
     }
 
