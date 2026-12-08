@@ -49,7 +49,7 @@
             </b-tabs>
           </b-tab>
           <b-tab title="Script">
-            <scripting v-on:showResult="showResult"/>
+            <script-editor v-on:showResult="showResult"/>
           </b-tab>
           <b-tab title="Server Log">
             <server-log v-on:showResult="showResult"/>
@@ -120,10 +120,10 @@
     /* webpackPrefetch: true */
     './QuartzTriggers.vue');
 
-  const Scripting = () => import(
-    /* webpackChunkName: "scripting" */
+  const ScriptEditor = () => import(
+    /* webpackChunkName: "script-editor" */
     /* webpackPrefetch: true */
-    './Scripting.vue');
+    './ScriptEditor.vue');
 
   const ServerLog = () => import(
     /* webpackChunkName: "serverLog" */
@@ -145,7 +145,7 @@
       QuartzVariables,
       QuartzJobs,
       QuartzTriggers,
-      Scripting,
+      ScriptEditor,
       ServerLog
     },
     data() {
