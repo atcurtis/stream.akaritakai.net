@@ -17,8 +17,15 @@ test('onceAcrossDst', () => {
   assert.equal(zonedToEpochMs('2026-07-09', '17:00', 'America/Los_Angeles'), Date.UTC(2026, 6, 10, 0, 0));
 });
 
+const NOW = Date.UTC(2026, 11, 8, 12, 0);
+
+test('onceInThePastIsRejected', () => {
+  // 2026-12-10 17:00 PT is 2026-12-11 01:00 UTC; one minute later it has passed.
+  assert.throws(() => toCreateTriggerRequest(base, Date.UTC(2026, 11, 11, 1, 1)), /in the past/);
+});
+
 test('onceBuildsSimpleTriggerAtZonedTime', () => {
-  const req = toCreateTriggerRequest(base);
+  const req = toCreateTriggerRequest(base, NOW);
   assert.deepEqual(req.triggerKey, {name: 'lineup', group: 'DEFAULT'});
   assert.deepEqual(req.jobKey, {name: 'SetVariables', group: 'DEFAULT'});
   assert.equal(req.schedule.type, 'SIMPLE');
@@ -54,14 +61,14 @@ test('cronPassesThrough', () => {
 });
 
 test('setVariablesGetsIgnoreMisfire', () => {
-  assert.equal(toCreateTriggerRequest(base).schedule.misfireInstruction, -1);
+  assert.equal(toCreateTriggerRequest(base, NOW).schedule.misfireInstruction, -1);
   assert.equal(toCreateTriggerRequest({...base, when: 'weekly', days: ['THU']}).schedule.misfireInstruction, -1);
-  const other = toCreateTriggerRequest({...base, job: {name: 'ChatSend', group: 'DEFAULT'}});
+  const other = toCreateTriggerRequest({...base, job: {name: 'ChatSend', group: 'DEFAULT'}}, NOW);
   assert.equal(other.schedule.misfireInstruction, undefined);
 });
 
 test('emptyDataKeysDropped', () => {
-  const req = toCreateTriggerRequest({...base, data: [{key: '', value: 'x'}, {key: ' a ', value: '1'}]});
+  const req = toCreateTriggerRequest({...base, data: [{key: '', value: 'x'}, {key: ' a ', value: '1'}]}, NOW);
   assert.deepEqual(req.jobDataMap, {a: '1'});
 });
 

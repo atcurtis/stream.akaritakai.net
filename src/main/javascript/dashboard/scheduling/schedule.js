@@ -41,7 +41,7 @@ function cronAt(time, dayPart) {
   return `0 ${minute} ${hour} ${dayPart}`;
 }
 
-export function toCreateTriggerRequest(form) {
+export function toCreateTriggerRequest(form, now = Date.now()) {
   const timeZone = form.timeZone || DEFAULT_TIME_ZONE;
   const request = {
     triggerKey: {name: (form.name || '').trim(), group: (form.group || '').trim() || 'DEFAULT'},
@@ -63,6 +63,10 @@ export function toCreateTriggerRequest(form) {
     case 'once':
       request.schedule = {type: 'SIMPLE'};
       request.startAt = zonedToEpochMs(form.date, form.time, timeZone);
+      if (request.startAt <= now) {
+        // Quartz would fire a past one-shot immediately.
+        throw new Error('That time is in the past: pick a later date or time');
+      }
       break;
     case 'daily':
       request.schedule = {type: 'CRON', cronExpression: cronAt(form.time, '* * ?'), timeZone};
