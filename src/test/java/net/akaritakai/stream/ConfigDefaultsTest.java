@@ -1,0 +1,50 @@
+package net.akaritakai.stream;
+
+import net.akaritakai.stream.config.ConfigData;
+import net.akaritakai.stream.config.Options;
+import org.junit.Test;
+import org.junit.experimental.categories.Category;
+
+import static org.junit.Assert.*;
+
+@Category(UnitTests.class)
+public class ConfigDefaultsTest {
+    private static Options options(ConfigData config) {
+        Options opt = new Options();
+        opt.config = config;
+        return opt;
+    }
+
+    @Test
+    public void portsComeFromTheConfigFile() {
+        Options opt = options(ConfigData.builder().port(18080).sslPort(18443).build());
+        Main.applyConfigDefaults(opt);
+        assertEquals(Integer.valueOf(18080), opt.port);
+        assertEquals(Integer.valueOf(18443), opt.sslPort);
+    }
+
+    @Test
+    public void commandLinePortsOverrideTheConfigFile() {
+        Options opt = options(ConfigData.builder().port(18080).sslPort(18443).build());
+        opt.port = 9080;
+        opt.sslPort = 9443;
+        Main.applyConfigDefaults(opt);
+        assertEquals(Integer.valueOf(9080), opt.port);
+        assertEquals(Integer.valueOf(9443), opt.sslPort);
+    }
+
+    @Test
+    public void sslPortDefaultsTo8443WhenNeitherSetsIt() {
+        Options opt = options(ConfigData.builder().port(18080).build());
+        Main.applyConfigDefaults(opt);
+        assertEquals(Integer.valueOf(8443), opt.sslPort);
+    }
+
+    @Test
+    public void noConfigFileStillGetsTheDefaultSslPort() {
+        Options opt = new Options();
+        Main.applyConfigDefaults(opt);
+        assertNotNull(opt.config);
+        assertEquals(Integer.valueOf(8443), opt.sslPort);
+    }
+}
