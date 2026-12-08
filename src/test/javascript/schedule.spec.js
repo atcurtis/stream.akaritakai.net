@@ -84,3 +84,16 @@ test('nearbyFindsWithin60s', () => {
   const found = nearbyTriggers(t0, triggers, {name: 'self', group: 'DEFAULT'});
   assert.deepEqual(found.map(t => t.key.name), ['a']);
 });
+
+test('sameMinuteWarningOnlyInvolvingSetVariables', async () => {
+  const {sameMinuteWarning} = await import('../../main/javascript/dashboard/scheduling/schedule.js');
+  const t0 = Date.UTC(2026, 11, 11, 1, 0);
+  const triggers = [
+    {key: {name: 'post-lineup', group: 'DEFAULT'}, job: {name: 'ScriptJobX', group: 'DEFAULT'}, nextFireTime: t0 + 30000},
+    {key: {name: 'set-lineup', group: 'DEFAULT'}, job: {name: 'SetVariables', group: 'DEFAULT'}, nextFireTime: t0 + 120000},
+  ];
+  assert.match(sameMinuteWarning(t0, 'SetVariables', triggers, {name: 'new', group: 'DEFAULT'}), /post-lineup/);
+  assert.equal(sameMinuteWarning(t0, 'ChatSend', triggers, {name: 'new', group: 'DEFAULT'}), '');
+  assert.match(sameMinuteWarning(t0 + 100000, 'ChatSend', triggers, {name: 'new', group: 'DEFAULT'}), /set-lineup/);
+  assert.equal(sameMinuteWarning(null, 'SetVariables', triggers, {name: 'new', group: 'DEFAULT'}), '');
+});

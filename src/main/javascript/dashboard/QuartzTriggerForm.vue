@@ -1,0 +1,179 @@
+<template>
+  <b-modal ref="modal" title="New trigger" ok-title="Create" size="lg" @ok="create">
+    <b-form-row>
+      <b-col>
+        <b-form-group label="Trigger name" label-for="trigger-name">
+          <b-form-input id="trigger-name" v-model="form.name" required/>
+        </b-form-group>
+      </b-col>
+      <b-col>
+        <b-form-group label="Group" label-for="trigger-group">
+          <b-form-input id="trigger-group" v-model="form.group" placeholder="DEFAULT"/>
+        </b-form-group>
+      </b-col>
+    </b-form-row>
+
+    <b-form-group label="Job" label-for="trigger-job">
+      <b-form-select id="trigger-job" v-model="jobId" :options="jobOptions"/>
+    </b-form-group>
+
+    <b-form-group label="When">
+      <b-form-radio-group v-model="form.when" :options="whenOptions"/>
+    </b-form-group>
+
+    <b-form-row>
+      <b-col v-if="form.when === 'once'">
+        <b-form-group label="Date" label-for="trigger-date">
+          <b-form-input id="trigger-date" type="date" v-model="form.date"/>
+        </b-form-group>
+      </b-col>
+      <b-col v-if="form.when !== 'cron'">
+        <b-form-group label="Time" label-for="trigger-time">
+          <b-form-input id="trigger-time" type="time" v-model="form.time"/>
+        </b-form-group>
+      </b-col>
+      <b-col v-if="form.when === 'cron'">
+        <b-form-group label="Cron expression" label-for="trigger-cron"
+                      description="Quartz format: sec min hour day-of-month month day-of-week, e.g. 0 0 17 ? * THU">
+          <b-form-input id="trigger-cron" v-model="form.cron" class="monospace"/>
+        </b-form-group>
+      </b-col>
+      <b-col>
+        <b-form-group label="Time zone" label-for="trigger-zone">
+          <b-form-select id="trigger-zone" v-model="form.timeZone" :options="timeZones"/>
+        </b-form-group>
+      </b-col>
+    </b-form-row>
+
+    <b-form-group v-if="form.when === 'weekly'" label="Days">
+      <b-form-checkbox-group v-model="form.days" :options="days"/>
+    </b-form-group>
+
+    <b-form-group label="Job data" :description="isSetVariables
+        ? 'Each row sets a variable when the trigger fires. Use __delete__ as the value to remove one.' : ''">
+      <div v-for="(row, index) in form.data" :key="index" class="d-flex mb-1">
+        <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
+        <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+        <b-button variant="outline-danger" @click="form.data.splice(index, 1)">✕</b-button>
+      </div>
+      <b-button size="sm" variant="outline-secondary" @click="form.data.push({key: '', value: ''})">Add row</b-button>
+    </b-form-group>
+
+    <b-form-group label="Description" label-for="trigger-description">
+      <b-form-input id="trigger-description" v-model="form.description"/>
+    </b-form-group>
+
+    <b-alert :show="nearbyWarning !== ''" variant="warning">{{ nearbyWarning }}</b-alert>
+    <b-alert :show="formError !== ''" variant="danger">{{ formError }}</b-alert>
+  </b-modal>
+</template>
+
+<script>
+  import {post, errorMessage} from './scheduling/api.js';
+  import {toCreateTriggerRequest, sameMinuteWarning, DAYS, DEFAULT_TIME_ZONE, SET_VARIABLES}
+    from './scheduling/schedule.js';
+
+  function jobId(key) {
+    return `${key.group || 'DEFAULT'}.${key.name}`;
+  }
+
+  function today() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }
+
+  function emptyForm() {
+    return {
+      name: '', group: '', description: '', when: 'once', date: today(), time: '17:00', days: [], cron: '',
+      timeZone: DEFAULT_TIME_ZONE, data: [{key: '', value: ''}],
+    };
+  }
+
+  export default {
+    name: 'quartz-trigger-form',
+    props: {
+      jobs: {type: Array, default: () => []},
+      triggers: {type: Array, default: () => []},
+    },
+    data() {
+      return {
+        form: emptyForm(),
+        jobId: jobId({name: SET_VARIABLES, group: 'DEFAULT'}),
+        formError: '',
+        days: DAYS,
+        whenOptions: [
+          {value: 'once', text: 'Once'},
+          {value: 'daily', text: 'Every day'},
+          {value: 'weekly', text: 'Every week'},
+          {value: 'cron', text: 'Cron'},
+        ],
+        timeZones: typeof Intl.supportedValuesOf === 'function'
+          ? Intl.supportedValuesOf('timeZone') : [DEFAULT_TIME_ZONE, 'UTC'],
+      };
+    },
+    computed: {
+      jobOptions() {
+        return this.jobs.map(job => ({value: jobId(job.key), text: jobId(job.key)}));
+      },
+      selectedJob() {
+        const job = this.jobs.find(j => jobId(j.key) === this.jobId);
+        return job ? job.key : {name: SET_VARIABLES, group: 'DEFAULT'};
+      },
+      isSetVariables() {
+        return this.selectedJob.name === SET_VARIABLES;
+      },
+      request() {
+        try {
+          return toCreateTriggerRequest({...this.form, job: this.selectedJob});
+        } catch {
+          return null;
+        }
+      },
+      nearbyWarning() {
+        if (!this.request || this.request.startAt == null) {
+          return '';
+        }
+        return sameMinuteWarning(this.request.startAt, this.selectedJob.name, this.triggers, this.request.triggerKey);
+      },
+    },
+    methods: {
+      /** Opens the form; prefill may give {job: {name, group}, data: [{key, value}]}. */
+      open(prefill) {
+        this.form = emptyForm();
+        this.formError = '';
+        if (prefill && prefill.job) {
+          this.jobId = jobId(prefill.job);
+        }
+        if (prefill && prefill.data) {
+          this.form.data = prefill.data.map(row => ({...row}));
+        }
+        this.$refs.modal.show();
+      },
+      create(event) {
+        event.preventDefault();
+        let request;
+        try {
+          request = toCreateTriggerRequest({...this.form, job: this.selectedJob});
+        } catch (e) {
+          this.formError = e.message;
+          return;
+        }
+        this.formError = '';
+        post(this.$store, '/quartz/trigger/create', request)
+          .then(response => {
+            let message = `Created trigger ${request.triggerKey.name}`;
+            const warning = sameMinuteWarning(response.firstFireTime, this.selectedJob.name, this.triggers,
+              request.triggerKey);
+            if (warning) {
+              message += `. ${warning}`;
+            }
+            this.$emit('showResult', {success: true, message});
+            this.$emit('created');
+            this.$refs.modal.hide();
+          })
+          .catch(error => { this.formError = errorMessage(error); });
+      },
+    },
+  };
+</script>

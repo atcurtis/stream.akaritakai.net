@@ -125,3 +125,14 @@ export function nearbyTriggers(nextFireMs, triggers, excludeKey, windowMs = 6000
     && !sameKey(t.key, excludeKey)
     && Math.abs(t.nextFireTime - nextFireMs) <= windowMs);
 }
+
+/** Warning text when a variable change and another trigger fire within a minute of each other. */
+export function sameMinuteWarning(nextFireMs, jobName, triggers, triggerKey) {
+  const nearby = nearbyTriggers(nextFireMs, triggers, triggerKey)
+    .filter(t => jobName === SET_VARIABLES || (t.job && t.job.name === SET_VARIABLES));
+  if (nearby.length === 0) {
+    return '';
+  }
+  return `Fires within a minute of ${nearby.map(t => t.key.name).join(', ')}. Their order isn't guaranteed: `
+    + 'schedule variable changes well ahead of the triggers that read them.';
+}
