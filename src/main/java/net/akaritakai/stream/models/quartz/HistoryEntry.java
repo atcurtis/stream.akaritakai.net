@@ -29,6 +29,9 @@ public class HistoryEntry {
 
     String error;
 
+    /** How long the job ran, in milliseconds. Only on FIRED rows, once the run has finished. */
+    Long durationMs;
+
     @JsonPOJOBuilder(withPrefix = "")
     public static class HistoryEntryBuilder {
         @JsonDeserialize(converter = NumberToInstantConverter.class)

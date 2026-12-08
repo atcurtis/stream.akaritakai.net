@@ -32,6 +32,17 @@ public class TriggerHistoryTest {
         }
     }
 
+    public static class SlowJob implements Job {
+        @Override
+        public void execute(JobExecutionContext context) throws JobExecutionException {
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                throw new JobExecutionException(e);
+            }
+        }
+    }
+
     private static List<HistoryEntry> fireOnce(Class<? extends Job> jobClass, String name) throws Exception {
         Scheduler scheduler = TestDatabase.scheduler();
         JobKey jobKey = JobKey.jobKey(name + "-job", "test");
@@ -89,6 +100,46 @@ public class TriggerHistoryTest {
         }
         assertEquals("boom", fired.getError());
     }
+    @Test
+    public void runDurationIsRecordedOnTheFiredRow() throws Exception {
+        List<HistoryEntry> rows = fireOnce(SlowJob.class, "hist-slow");
+        long deadline = System.currentTimeMillis() + 5_000;
+        HistoryEntry fired = reason(rows, "FIRED").orElseThrow(() -> new AssertionError("no FIRED row: " + rows));
+        while (fired.getDurationMs() == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+            try (Connection conn = DBConnectionManager.getInstance().getConnection("myDS")) {
+                fired = reason(PersistentTriggerHistoryPlugin.readHistory(conn, 1000).stream()
+                        .filter(e -> e.getTrigger().getName().equals("hist-slow"))
+                        .collect(Collectors.toList()), "FIRED").orElseThrow();
+            }
+        }
+        assertNotNull("FIRED row should get a duration", fired.getDurationMs());
+        assertTrue("duration " + fired.getDurationMs() + "ms should cover the 200ms run", fired.getDurationMs() >= 200);
+        assertNull(fired.getError());
+    }
+
+    @Test
+    public void migrateAddsTheDurationColumn() throws Exception {
+        java.io.File file = java.io.File.createTempFile("history-migrate-duration-", ".db");
+        file.deleteOnExit();
+        try (Connection conn = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+             java.sql.Statement stmt = conn.createStatement()) {
+            // The table as the previous version created it.
+            stmt.executeUpdate("CREATE TABLE HISTORY_TRIGGERS (EVENT_TIMESTAMP INTEGER NOT NULL,"
+                    + "SCHED_NAME VARCHAR(120) NOT NULL,TRIGGER_NAME VARCHAR(200) NOT NULL,"
+                    + "TRIGGER_GROUP VARCHAR(200) NOT NULL,INSTANCE_ID VARCHAR(200),REASON VARCHAR(30),"
+                    + "RESULT VARCHAR(200),JOB_NAME VARCHAR(200),JOB_GROUP VARCHAR(200),ERROR VARCHAR(1000),"
+                    + "PRIMARY KEY (EVENT_TIMESTAMP))");
+            stmt.executeUpdate("INSERT INTO HISTORY_TRIGGERS VALUES (1000,'S','old','g','i1','FIRED',NULL,'j','g',NULL)");
+
+            PersistentTriggerHistoryPlugin.migrate(conn);
+
+            List<HistoryEntry> rows = PersistentTriggerHistoryPlugin.readHistory(conn, 10);
+            assertEquals(1, rows.size());
+            assertNull(rows.get(0).getDurationMs());
+        }
+    }
+
     @Test
     public void misfireReportedInsideQuartzTransactionIsRecorded() throws Exception {
         Scheduler scheduler = TestDatabase.scheduler();

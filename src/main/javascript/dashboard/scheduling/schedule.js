@@ -99,6 +99,21 @@ export function formatLocal(epochMs) {
   return epochMs == null ? '' : new Date(epochMs).toLocaleString();
 }
 
+/** A job run time: "42 ms", "1.5 s", or "2m 05s" from a minute up. */
+export function formatDuration(ms) {
+  if (ms == null) {
+    return '';
+  }
+  if (ms < 1000) {
+    return `${ms} ms`;
+  }
+  if (ms < 60_000) {
+    return `${(Math.floor(ms / 100) / 10).toFixed(1)} s`;
+  }
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+}
+
 export function describeSchedule(trigger) {
   switch (trigger.scheduleType) {
     case 'CRON':

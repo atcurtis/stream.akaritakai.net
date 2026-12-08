@@ -9,6 +9,7 @@
       <template #cell(time)="data">{{ formatLocal(data.value) }}</template>
       <template #cell(trigger)="data">{{ keyText(data.value) }}</template>
       <template #cell(job)="data">{{ keyText(data.value) }}</template>
+      <template #cell(durationMs)="data">{{ formatDuration(data.value) }}</template>
       <template #cell(outcome)="data">
         <span v-if="data.item.error" class="text-danger">{{ data.item.error }}</span>
         <span v-else>{{ data.item.result }}</span>
@@ -19,7 +20,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {formatLocal} from './scheduling/schedule.js';
+  import {formatLocal, formatDuration} from './scheduling/schedule.js';
 
   export default {
     name: 'quartz-history',
@@ -32,6 +33,7 @@
           {key: 'trigger'},
           {key: 'job'},
           {key: 'reason'},
+          {key: 'durationMs', label: 'Duration'},
           {key: 'outcome', label: 'Result / error'},
         ],
       };
@@ -41,6 +43,7 @@
     },
     methods: {
       formatLocal,
+      formatDuration,
       keyText(key) {
         return key ? `${key.group}.${key.name}` : '';
       },

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId}
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -115,4 +115,15 @@ test('todayInUsesTheZonesDate', () => {
 test('keyIdIsUnambiguousForDottedKeys', () => {
   assert.notEqual(keyId({group: 'A.B', name: 'C'}), keyId({group: 'A', name: 'B.C'}));
   assert.equal(keyId({name: 'x'}), keyId({group: 'DEFAULT', name: 'x'}));
+});
+
+test('formatDurationScalesUnits', () => {
+  assert.equal(formatDuration(null), '');
+  assert.equal(formatDuration(undefined), '');
+  assert.equal(formatDuration(0), '0 ms');
+  assert.equal(formatDuration(42), '42 ms');
+  assert.equal(formatDuration(1500), '1.5 s');
+  assert.equal(formatDuration(59_940), '59.9 s');
+  assert.equal(formatDuration(125_000), '2m 05s');
+  assert.equal(formatDuration(3_725_000), '62m 05s');
 });

@@ -48,6 +48,7 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
             + "JOB_NAME VARCHAR(200),"
             + "JOB_GROUP VARCHAR(200),"
             + "ERROR VARCHAR(1000),"
+            + "DURATION_MS INTEGER,"
             + "PRIMARY KEY (EVENT_TIMESTAMP))";
 
     private String name;
@@ -77,7 +78,7 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
     }
 
     /**
-     * Creates the table, or brings an older one up to date: adds the job and error columns, and drops the
+     * Creates the table, or brings an older one up to date: adds the job, error and duration columns, and drops the
      * foreign key to QRTZ_TRIGGERS, which referenced triggers that Quartz deletes after they fire.
      */
     static void migrate(Connection conn) throws SQLException {
@@ -99,7 +100,8 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
                 stmt.executeUpdate("ALTER TABLE HISTORY_TRIGGERS_NEW RENAME TO HISTORY_TRIGGERS");
             } else {
                 Set<String> columns = columns(conn);
-                for (String column : new String[]{"JOB_NAME VARCHAR(200)", "JOB_GROUP VARCHAR(200)", "ERROR VARCHAR(1000)"}) {
+                for (String column : new String[]{"JOB_NAME VARCHAR(200)", "JOB_GROUP VARCHAR(200)", "ERROR VARCHAR(1000)",
+                        "DURATION_MS INTEGER"}) {
                     if (!columns.contains(column.substring(0, column.indexOf(' ')))) {
                         stmt.executeUpdate("ALTER TABLE HISTORY_TRIGGERS ADD COLUMN " + column);
                     }
@@ -150,7 +152,7 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
     public static List<HistoryEntry> readHistory(Connection conn, int limit) throws SQLException {
         List<HistoryEntry> entries = new ArrayList<>();
         try (PreparedStatement stmt = conn.prepareStatement("SELECT EVENT_TIMESTAMP,TRIGGER_NAME,TRIGGER_GROUP,"
-                + "JOB_NAME,JOB_GROUP,REASON,RESULT,ERROR FROM HISTORY_TRIGGERS"
+                + "JOB_NAME,JOB_GROUP,REASON,RESULT,ERROR,DURATION_MS FROM HISTORY_TRIGGERS"
                 + " ORDER BY EVENT_TIMESTAMP DESC LIMIT ?")) {
             stmt.setInt(1, limit);
             try (ResultSet rs = stmt.executeQuery()) {
@@ -163,6 +165,7 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
                             .reason(rs.getString(6))
                             .result(rs.getString(7))
                             .error(rs.getString(8))
+                            .durationMs(rs.getObject(9) == null ? null : rs.getLong(9))
                             .build());
                 }
             }
@@ -268,23 +271,23 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
 
     @Override
     public void jobWasExecuted(JobExecutionContext context, JobExecutionException jobException) {
-        if (jobException == null) {
-            return;
-        }
-        String message = errorMessage(jobException);
+        String message = jobException == null ? null : errorMessage(jobException);
+        long runTime = context.getJobRunTime();
+        Long durationMs = runTime < 0 ? null : runTime;
         String instanceId = context.getFireInstanceId();
         // Queued on the writer so it runs after the FIRED insert it updates.
         submit(() -> {
             try (Connection conn = getConnection()) {
                 conn.setAutoCommit(true);
-                try (PreparedStatement stmt = conn.prepareStatement("UPDATE HISTORY_TRIGGERS SET ERROR=?"
+                try (PreparedStatement stmt = conn.prepareStatement("UPDATE HISTORY_TRIGGERS SET ERROR=?,DURATION_MS=?"
                         + " WHERE INSTANCE_ID=? AND REASON='FIRED'")) {
                     stmt.setString(1, message);
-                    stmt.setString(2, instanceId);
+                    stmt.setObject(2, durationMs);
+                    stmt.setString(3, instanceId);
                     stmt.executeUpdate();
                 }
             } catch (Exception ex) {
-                getLog().error("Unable to record job error", ex);
+                getLog().error("Unable to record job outcome", ex);
             }
         });
     }
