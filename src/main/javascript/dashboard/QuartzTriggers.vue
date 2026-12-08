@@ -106,7 +106,8 @@
       },
       act(path, trigger, verb) {
         return post(this.$store, path, {triggerKeys: [trigger.key]})
-          .then(() => this.showResult(true, `${verb} ${trigger.key.name}`))
+          .then(result => this.showResult(result === 'OK',
+            `${verb} ${trigger.key.name}` + (result === 'OK' ? '' : `: ${result} (it may no longer exist)`)))
           .catch(error => this.showResult(false, errorMessage(error)))
           .finally(() => this.refresh());
       },

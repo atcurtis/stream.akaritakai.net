@@ -70,22 +70,12 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {toCreateTriggerRequest, sameMinuteWarning, DAYS, DEFAULT_TIME_ZONE, SET_VARIABLES}
+  import {toCreateTriggerRequest, sameMinuteWarning, todayIn, keyId, DAYS, DEFAULT_TIME_ZONE, SET_VARIABLES}
     from './scheduling/schedule.js';
-
-  function jobId(key) {
-    return `${key.group || 'DEFAULT'}.${key.name}`;
-  }
-
-  function today() {
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  }
 
   function emptyForm() {
     return {
-      name: '', group: '', description: '', when: 'once', date: today(), time: '17:00', days: [], cron: '',
+      name: '', group: '', description: '', when: 'once', date: todayIn(DEFAULT_TIME_ZONE), time: '17:00', days: [], cron: '',
       timeZone: DEFAULT_TIME_ZONE, data: [{key: '', value: ''}],
     };
   }
@@ -99,7 +89,7 @@
     data() {
       return {
         form: emptyForm(),
-        jobId: jobId({name: SET_VARIABLES, group: 'DEFAULT'}),
+        jobId: keyId({name: SET_VARIABLES, group: 'DEFAULT'}),
         formError: '',
         days: DAYS,
         whenOptions: [
@@ -114,10 +104,10 @@
     },
     computed: {
       jobOptions() {
-        return this.jobs.map(job => ({value: jobId(job.key), text: jobId(job.key)}));
+        return this.jobs.map(job => ({value: keyId(job.key), text: `${job.key.group || 'DEFAULT'}.${job.key.name}`}));
       },
       selectedJob() {
-        const job = this.jobs.find(j => jobId(j.key) === this.jobId);
+        const job = this.jobs.find(j => keyId(j.key) === this.jobId);
         return job ? job.key : {name: SET_VARIABLES, group: 'DEFAULT'};
       },
       isSetVariables() {
@@ -143,7 +133,7 @@
         this.form = emptyForm();
         this.formError = '';
         if (prefill && prefill.job) {
-          this.jobId = jobId(prefill.job);
+          this.jobId = keyId(prefill.job);
         }
         if (prefill && prefill.data) {
           this.form.data = prefill.data.map(row => ({...row}));

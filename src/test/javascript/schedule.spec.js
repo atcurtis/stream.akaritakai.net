@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers}
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -103,4 +103,16 @@ test('sameMinuteWarningOnlyInvolvingSetVariables', async () => {
   assert.equal(sameMinuteWarning(t0, 'ChatSend', triggers, {name: 'new', group: 'DEFAULT'}), '');
   assert.match(sameMinuteWarning(t0 + 100000, 'ChatSend', triggers, {name: 'new', group: 'DEFAULT'}), /set-lineup/);
   assert.equal(sameMinuteWarning(null, 'SetVariables', triggers, {name: 'new', group: 'DEFAULT'}), '');
+});
+
+test('todayInUsesTheZonesDate', () => {
+  // 07:30 UTC on Dec 9 is still Dec 8 in Los Angeles and already Dec 9 in Tokyo.
+  const now = Date.UTC(2026, 11, 9, 7, 30);
+  assert.equal(todayIn('America/Los_Angeles', now), '2026-12-08');
+  assert.equal(todayIn('Asia/Tokyo', now), '2026-12-09');
+});
+
+test('keyIdIsUnambiguousForDottedKeys', () => {
+  assert.notEqual(keyId({group: 'A.B', name: 'C'}), keyId({group: 'A', name: 'B.C'}));
+  assert.equal(keyId({name: 'x'}), keyId({group: 'DEFAULT', name: 'x'}));
 });

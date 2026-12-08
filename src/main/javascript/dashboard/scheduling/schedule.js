@@ -140,3 +140,15 @@ export function sameMinuteWarning(nextFireMs, jobName, triggers, triggerKey) {
   return `Fires within a minute of ${nearby.map(t => t.key.name).join(', ')}. Their order isn't guaranteed: `
     + 'schedule variable changes well ahead of the triggers that read them.';
 }
+
+/** Today's date (YYYY-MM-DD) in the given time zone. */
+export function todayIn(timeZone, now = Date.now()) {
+  // en-CA formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'})
+    .format(new Date(now));
+}
+
+/** A select-option value for a job or trigger key; unambiguous even when names contain dots. */
+export function keyId(key) {
+  return JSON.stringify([key.group || 'DEFAULT', key.name]);
+}

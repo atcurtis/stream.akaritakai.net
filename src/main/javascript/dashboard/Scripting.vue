@@ -44,6 +44,7 @@
   import {mapState} from 'vuex';
   import axios from 'axios';
   import {post, errorMessage} from './scheduling/api.js';
+  import {overwritesOtherScript} from './scheduling/scripts.js';
   import VueCodeEditor from 'vue2-code-editor';
   import LogViewer from '@femessage/log-viewer'
 
@@ -63,6 +64,8 @@
         name: '',
         scripts: [],
         loadChoice: null,
+        loadedKey: null,
+        savedContent: '',
         editorCommands: [
           {
             name: 'save',
@@ -143,26 +146,56 @@
           .then(data => { this.scripts = data.scripts || []; })
           .catch(error => this.showResult(false, errorMessage(error)));
       },
+      /** Resolves true when there are no unsaved edits or the user agrees to discard them. */
+      confirmDiscard() {
+        if (this.content === this.savedContent) {
+          return Promise.resolve(true);
+        }
+        return this.$bvModal.msgBoxConfirm('Discard unsaved changes to the script in the editor?',
+          {okVariant: 'danger', okTitle: 'Discard'});
+      },
       doSave() {
         const key = this.scriptKey();
         if (!key.name) {
           this.showResult(false, 'Enter a script name before saving');
           return;
         }
-        return post(this.$store, '/script/save', {...key, code: this.content})
-          .then(() => this.showResult(true, `Saved script ${key.group}.${key.name}`))
-          .catch(error => this.showResult(false, errorMessage(error)))
-          .finally(() => this.refreshScripts());
+        const confirm = overwritesOtherScript(key, this.loadedKey, this.scripts)
+          ? this.$bvModal.msgBoxConfirm(`Replace the saved script ${key.group}.${key.name}?`,
+            {okVariant: 'danger', okTitle: 'Replace'})
+          : Promise.resolve(true);
+        return confirm.then(confirmed => {
+          if (!confirmed) {
+            return;
+          }
+          const code = this.content;
+          return post(this.$store, '/script/save', {...key, code})
+            .then(() => {
+              this.loadedKey = key;
+              this.savedContent = code;
+              this.showResult(true, `Saved script ${key.group}.${key.name}`);
+            })
+            .catch(error => this.showResult(false, errorMessage(error)))
+            .finally(() => this.refreshScripts());
+        });
       },
       doLoad(choice) {
         if (!choice) {
           return;
         }
-        return post(this.$store, '/script/load', {group: choice.group, name: choice.name})
-          .then(task => {
-            this.group = task.group || 'DEFAULT';
-            this.name = task.name;
-            this.content = task.code || '';
+        return this.confirmDiscard()
+          .then(confirmed => {
+            if (!confirmed) {
+              return;
+            }
+            return post(this.$store, '/script/load', {group: choice.group, name: choice.name})
+              .then(task => {
+                this.group = task.group || 'DEFAULT';
+                this.name = task.name;
+                this.content = task.code || '';
+                this.savedContent = this.content;
+                this.loadedKey = {group: this.group, name: this.name};
+              });
           })
           .catch(error => this.showResult(false, errorMessage(error)))
           .finally(() => { this.loadChoice = null; });
@@ -178,16 +211,21 @@
             return post(this.$store, '/script/delete', key)
               .then(() => {
                 this.showResult(true, `Deleted script ${key.group}.${key.name}`);
-                this.doNew();
+                this.clearEditor();
               })
               .catch(error => this.showResult(false, errorMessage(error)))
               .finally(() => this.refreshScripts());
           });
       },
       doNew() {
+        return this.confirmDiscard().then(confirmed => confirmed && this.clearEditor());
+      },
+      clearEditor() {
         this.name = '';
         this.group = 'DEFAULT';
         this.content = '';
+        this.savedContent = '';
+        this.loadedKey = null;
       },
       doClearScript() {
         this.content = '';

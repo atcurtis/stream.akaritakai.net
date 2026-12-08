@@ -15,6 +15,8 @@ public final class GlobalNames {
      * SQLite URL for the application database. Transactions start IMMEDIATE (taking the write lock up front)
      * so that concurrent writers, such as the Quartz scheduler thread and an API call, wait for each other
      * instead of deadlocking on lock upgrade and failing with SQLITE_BUSY.
+     * The cost: every transaction, read-only ones included, holds the write lock from BEGIN, so keep
+     * transactions short.
      */
     public static String jdbcUrl(String path) {
         return "jdbc:sqlite:" + path + "?transaction_mode=IMMEDIATE";
