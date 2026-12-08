@@ -48,6 +48,10 @@ public class ScriptManager implements ScriptManagerMBean {
     /** Run before each script to give it a standard console; see console.js. */
     private static final String CONSOLE_JS = readResource("console.js");
 
+    /**
+     * Only a template: each run gets a fresh engine from its factory, because a Rhino engine shares its
+     * standard objects (Array, JSON, Math...) and its print output between everything it evaluates.
+     */
     private final ScriptEngine _scriptEngine;
 
     public ScriptManager(TouchTimer timer) {
@@ -102,7 +106,8 @@ public class ScriptManager implements ScriptManagerMBean {
         AtomicInteger logSequence = new AtomicInteger();
 
         ScriptContext context = new SimpleScriptContext();
-        context.setBindings(_scriptEngine.createBindings(), ScriptContext.ENGINE_SCOPE);
+        ScriptEngine engine = _scriptEngine.getFactory().getScriptEngine();
+        context.setBindings(engine.createBindings(), ScriptContext.ENGINE_SCOPE);
         context.setReader(Reader.nullReader());
         context.setErrorWriter(new StringWriter() {
             @Override
@@ -154,8 +159,8 @@ public class ScriptManager implements ScriptManagerMBean {
 
         try {
             resultBuilder.success(false);
-            _scriptEngine.eval(CONSOLE_JS, context);
-            Object result = _scriptEngine.eval(new StringReader(task.getCode()), context);
+            engine.eval(CONSOLE_JS, context);
+            Object result = engine.eval(new StringReader(task.getCode()), context);
             resultBuilder.success(true);
 
             if (result != null) {

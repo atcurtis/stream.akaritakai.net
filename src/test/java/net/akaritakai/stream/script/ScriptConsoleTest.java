@@ -84,8 +84,7 @@ public class ScriptConsoleTest {
 
     @Test
     public void linesShareTheSequenceNumbersWithPrintedOutput() {
-        // Rhino's print goes to the engine's latest script, so this test needs an engine of its own.
-        Run run = succeeds(newManager(), "print('printed'); console.log('logged'); print('printed again');");
+        Run run = succeeds("print('printed'); console.log('logged'); print('printed again');");
         assertEquals(List.of("[0001] printed", "[0002] logged", "[0003] printed again"),
                 run.events.stream().map(ILoggingEvent::getFormattedMessage).collect(Collectors.toList()));
     }
