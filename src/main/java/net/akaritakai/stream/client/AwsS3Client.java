@@ -145,6 +145,6 @@ public class AwsS3Client {
   }
 
   public Future<List<StreamEntry>> listMetadataNames(Predicate<String> matcher) {
-    return listMetadataNames(matcher, 10);
+    return listMetadataNames(matcher, 15);
   }
 }
