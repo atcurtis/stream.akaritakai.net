@@ -37,6 +37,22 @@ export default [
   },
 
   {
+    // Run by Rhino on the server alongside users' scripts: ES5, no browser, and console is ours to define.
+    name: 'app/rhino-scripts',
+    files: ['src/main/resources/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 5,
+      sourceType: 'script',
+      globals: {
+        console: 'writable',
+      },
+    },
+    rules: {
+      'no-unused-vars': ['error', {caughtErrors: 'none'}],
+    },
+  },
+
+  {
     name: 'app/node-globals',
     files: ['*.config.{js,mjs}'],
     languageOptions: {

@@ -19,9 +19,13 @@ import org.slf4j.LoggerFactory;
 
 import javax.management.ObjectName;
 import javax.script.*;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.sql.Connection;
@@ -41,6 +45,8 @@ public class ScriptManager implements ScriptManagerMBean {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
+    /** Run before each script to give it a standard console; see console.js. */
+    private static final String CONSOLE_JS = readResource("console.js");
 
     private final ScriptEngine _scriptEngine;
 
@@ -59,6 +65,17 @@ public class ScriptManager implements ScriptManagerMBean {
 
     public ScriptManager(ScriptEngine scriptEngine) {
         _scriptEngine = scriptEngine;
+    }
+
+    private static String readResource(String name) {
+        try (InputStream in = ScriptManager.class.getResourceAsStream(name)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing resource " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private Logger getLogger(TaskEntry task) {
@@ -125,6 +142,7 @@ public class ScriptManager implements ScriptManagerMBean {
 
         scope.put("log", log);
         scope.put("job", jobData);
+        scope.put("console", new ScriptConsole(log, logSequence));
 
         expose(scope, "chat", chatManagerName, ChatManagerMBean.class);
         expose(scope, "streamer", streamerName, StreamerMBean.class);
@@ -136,6 +154,7 @@ public class ScriptManager implements ScriptManagerMBean {
 
         try {
             resultBuilder.success(false);
+            _scriptEngine.eval(CONSOLE_JS, context);
             Object result = _scriptEngine.eval(new StringReader(task.getCode()), context);
             resultBuilder.success(true);
 
