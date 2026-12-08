@@ -56,4 +56,21 @@ public class BuildTriggerTest {
                 .startAt(Instant.parse("2030-01-03T01:00:00Z")).build());
         assertEquals(Trigger.MISFIRE_INSTRUCTION_IGNORE_MISFIRE_POLICY, trigger.getMisfireInstruction());
     }
+
+    @Test
+    public void oneTimeTriggerInThePastIsRejected() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> CreateTriggerHandler.buildTrigger(
+                request(ScheduleEntry.builder().type(ScheduleEntry.ScheduleType.SIMPLE).build())
+                        .startAt(Instant.now().minusSeconds(60)).build()));
+        assertTrue(e.getMessage(), e.getMessage().contains("past"));
+    }
+
+    @Test
+    public void repeatingOrCronTriggerMayStartInThePast() {
+        Instant past = Instant.now().minusSeconds(3600);
+        assertNotNull(CreateTriggerHandler.buildTrigger(request(ScheduleEntry.builder()
+                .type(ScheduleEntry.ScheduleType.SIMPLE).interval(Duration.ofMinutes(5)).build()).startAt(past).build()));
+        assertNotNull(CreateTriggerHandler.buildTrigger(request(ScheduleEntry.builder()
+                .type(ScheduleEntry.ScheduleType.CRON).cronExpression("0 0 17 ? * THU").build()).startAt(past).build()));
+    }
 }

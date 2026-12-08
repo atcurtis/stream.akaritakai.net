@@ -13,6 +13,7 @@ import net.akaritakai.stream.models.quartz.response.CreateTriggerResponse;
 import org.apache.commons.lang3.Validate;
 import org.quartz.*;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 import java.util.TimeZone;
@@ -69,7 +70,11 @@ public class CreateTriggerHandler extends AbstractBlockingHandler<CreateTriggerR
             case SIMPLE: {
                 SimpleScheduleBuilder schedule = SimpleScheduleBuilder.simpleSchedule();
                 if (request.getSchedule().getInterval() == null) {
-                    // No interval: fire once, at startAt.
+                    // No interval: fire once, at startAt. Quartz would fire a past one immediately.
+                    if (request.getStartAt() != null && request.getStartAt().isBefore(Instant.now())) {
+                        throw new IllegalArgumentException("startAt is in the past: " + request.getStartAt()
+                                + " (omit startAt to fire now)");
+                    }
                     schedule.withRepeatCount(0);
                 } else {
                     schedule.withIntervalInMilliseconds(request.getSchedule().getInterval().toMillis());

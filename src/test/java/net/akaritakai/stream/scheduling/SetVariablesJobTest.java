@@ -44,6 +44,35 @@ public class SetVariablesJobTest {
     }
 
     @Test
+    public void everySetVariablesTriggerAppliesMissedChangesInOrder() throws Exception {
+        Scheduler scheduler = TestDatabase.scheduler();
+        JobKey setVariables = JobKey.jobKey("SetVariables-policy", "test");
+        JobKey other = JobKey.jobKey("other-policy", "test");
+        scheduler.addJob(JobBuilder.newJob(SetVariablesJob.class).withIdentity(setVariables).storeDurably().build(), true);
+        scheduler.addJob(JobBuilder.newJob(net.akaritakai.stream.scheduling.jobs.DoesNothing.class)
+                .withIdentity(other).storeDurably().build(), true);
+        Date later = Date.from(Instant.now().plusSeconds(3600));
+        // Created the way a script or raw API call would: default misfire policy.
+        scheduler.scheduleJob(TriggerBuilder.newTrigger().withIdentity("policy-sv", "test").forJob(setVariables)
+                .startAt(later).build());
+        scheduler.scheduleJob(TriggerBuilder.newTrigger().withIdentity("policy-cron", "test").forJob(setVariables)
+                .withSchedule(CronScheduleBuilder.cronSchedule("0 0 17 ? * THU")).build());
+        scheduler.scheduleJob(TriggerBuilder.newTrigger().withIdentity("policy-other", "test").forJob(other)
+                .startAt(later).build());
+        try {
+            assertEquals(Trigger.MISFIRE_INSTRUCTION_IGNORE_MISFIRE_POLICY,
+                    scheduler.getTrigger(TriggerKey.triggerKey("policy-sv", "test")).getMisfireInstruction());
+            assertEquals(Trigger.MISFIRE_INSTRUCTION_IGNORE_MISFIRE_POLICY,
+                    scheduler.getTrigger(TriggerKey.triggerKey("policy-cron", "test")).getMisfireInstruction());
+            assertEquals(Trigger.MISFIRE_INSTRUCTION_SMART_POLICY,
+                    scheduler.getTrigger(TriggerKey.triggerKey("policy-other", "test")).getMisfireInstruction());
+        } finally {
+            scheduler.deleteJob(setVariables);
+            scheduler.deleteJob(other);
+        }
+    }
+
+    @Test
     public void missedChangesApplyInScheduledOrder() throws Exception {
         InMemoryState testState = new InMemoryState();
         ObjectName name = new ObjectName("net.akaritakai.stream.test:type=StateStore,id=missedChanges");
