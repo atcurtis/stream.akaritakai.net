@@ -12,7 +12,6 @@
     </div>
     <VueCodeEditor
         v-model="content"
-        @init="editorInit"
         lang="javascript"
         theme="monokai"
         width="100%"
@@ -46,10 +45,15 @@
   import {post, errorMessage} from './scheduling/api.js';
   import {overwritesOtherScript} from './scheduling/scripts.js';
   import VueCodeEditor from 'vue2-code-editor';
+  // The editor's JavaScript mode and theme register themselves with ace when imported.
+  import 'brace/ext/language_tools';
+  import 'brace/mode/javascript';
+  import 'brace/theme/monokai';
+  import 'brace/snippets/javascript';
   import LogViewer from '@femessage/log-viewer'
 
   export default {
-    name: 'scripting',
+    name: 'script-editor',
     components: {
       VueCodeEditor,
       'output-viewer': LogViewer,
@@ -234,14 +238,6 @@
         this.output = '';
       },
       dataSubmit() {
-      },
-      editorInit: function () {
-            require('brace/ext/language_tools') //language extension prerequsite...
-            //require('brace/mode/html') //language
-            require('brace/mode/javascript')
-            //require('brace/mode/less')
-            require('brace/theme/monokai')
-            require('brace/snippets/javascript') //snippet
       },
     }
   }
