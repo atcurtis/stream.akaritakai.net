@@ -47,7 +47,8 @@ public class BuiltInJobsTest {
     @Test
     public void existingJobGetsTheDescriptionAndKeepsItsTriggersAndData() throws Exception {
         Scheduler scheduler = TestDatabase.scheduler();
-        JobKey key = JobKey.jobKey("ChatEnable");
+        // Its own job, not a built-in one: the other test checks those in parallel.
+        JobKey key = JobKey.jobKey("ChatEnable-upgrade");
         // As an older server stored it: no description.
         scheduler.addJob(JobBuilder.newJob(ChatEnableJob.class).withIdentity(key).usingJobData("kept", "yes")
                 .storeDurably().build(), true);
@@ -55,14 +56,14 @@ public class BuiltInJobsTest {
         scheduler.scheduleJob(TriggerBuilder.newTrigger().withIdentity(triggerKey).forJob(key)
                 .startAt(new Date(System.currentTimeMillis() + 3_600_000)).build());
         try {
-            ScheduleManager.installJobs(scheduler);
+            ScheduleManager.installJob(scheduler, key.getName(), ChatEnableJob.class, ChatEnableJob.DESCRIPTION);
 
             JobDetail job = scheduler.getJobDetail(key);
-            assertNotNull(job.getDescription());
+            assertEquals(ChatEnableJob.DESCRIPTION, job.getDescription());
             assertEquals("yes", job.getJobDataMap().getString("kept"));
             assertNotNull("trigger should survive", scheduler.getTrigger(triggerKey));
         } finally {
-            scheduler.unscheduleJob(triggerKey);
+            scheduler.deleteJob(key);
         }
     }
 }

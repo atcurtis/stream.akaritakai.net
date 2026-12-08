@@ -103,7 +103,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         installJob(scheduler, "StreamStop", StreamStopJob.class, StreamStopJob.DESCRIPTION);
     }
 
-    private static void installJob(Scheduler scheduler, String name, Class<? extends Job> jobClass, String description)
+    static void installJob(Scheduler scheduler, String name, Class<? extends Job> jobClass, String description)
             throws SchedulerException {
         JobDetail existing = scheduler.getJobDetail(JobKey.jobKey(name));
         if (existing == null) {
