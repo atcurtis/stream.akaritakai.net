@@ -13,6 +13,7 @@ import net.akaritakai.stream.handler.RouterHelper;
 import net.akaritakai.stream.handler.quartz.*;
 import net.akaritakai.stream.handler.script.*;
 import net.akaritakai.stream.handler.state.*;
+import net.akaritakai.stream.models.quartz.HistoryEntry;
 import net.akaritakai.stream.models.quartz.JobEntry;
 import net.akaritakai.stream.models.quartz.JobExecution;
 import net.akaritakai.stream.models.quartz.KeyEntry;
@@ -122,6 +123,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/pauseAll", new PauseAllHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/resumeAll", new ResumeAllHandler(vertx, auth));
 
+        router.registerPostApiHandler("/quartz/history", new HistoryHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/jobs", new JobsHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/current", new ExecutingJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/create", new CreateJobHandler(vertx, auth));
@@ -378,6 +380,13 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     @Override
     public Instant scheduleJob(Trigger trigger) throws SchedulerException {
         return toInstant(_scheduler.scheduleJob(trigger));
+    }
+
+    @Override
+    public List<HistoryEntry> getHistory(int limit) throws SQLException {
+        try (Connection conn = org.quartz.utils.DBConnectionManager.getInstance().getConnection("myDS")) {
+            return PersistentTriggerHistoryPlugin.readHistory(conn, limit);
+        }
     }
 
     public void start(ConfigData config, Stack<ShutdownAction> shutdownActions) throws SchedulerException {

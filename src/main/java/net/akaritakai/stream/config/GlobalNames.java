@@ -9,7 +9,16 @@ public final class GlobalNames {
 
     public static final String ROOT_LOGGER_NAME = ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME;
 
-    public static final String JDBC_URL = "jdbc:sqlite:data.db";
+    public static final String JDBC_URL = jdbcUrl("data.db");
+
+    /**
+     * SQLite URL for the application database. Transactions start IMMEDIATE (taking the write lock up front)
+     * so that concurrent writers, such as the Quartz scheduler thread and an API call, wait for each other
+     * instead of deadlocking on lock upgrade and failing with SQLITE_BUSY.
+     */
+    public static String jdbcUrl(String path) {
+        return "jdbc:sqlite:" + path + "?transaction_mode=IMMEDIATE";
+    }
 
     public static final ObjectName streamerName;
     public static final ObjectName chatManagerName;

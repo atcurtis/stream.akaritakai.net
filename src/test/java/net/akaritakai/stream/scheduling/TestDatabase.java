@@ -1,5 +1,6 @@
 package net.akaritakai.stream.scheduling;
 
+import net.akaritakai.stream.config.GlobalNames;
 import org.quartz.Scheduler;
 
 import java.io.File;
@@ -18,7 +19,7 @@ public final class TestDatabase {
         if (scheduler == null) {
             File file = File.createTempFile("stream-test-", ".db");
             file.deleteOnExit();
-            scheduler = ScheduleManager.createFactory("jdbc:sqlite:" + file.getAbsolutePath(), "TestScheduler", false)
+            scheduler = ScheduleManager.createFactory(GlobalNames.jdbcUrl(file.getAbsolutePath()), "TestScheduler", false)
                     .getScheduler();
         }
         return scheduler;

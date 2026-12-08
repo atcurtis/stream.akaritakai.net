@@ -1,5 +1,6 @@
 package net.akaritakai.stream.scheduling;
 
+import net.akaritakai.stream.models.quartz.HistoryEntry;
 import net.akaritakai.stream.models.quartz.JobEntry;
 import net.akaritakai.stream.models.quartz.JobExecution;
 import net.akaritakai.stream.models.quartz.KeyEntry;
@@ -9,6 +10,7 @@ import org.quartz.*;
 
 import javax.management.NotificationEmitter;
 import javax.management.ObjectName;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -62,4 +64,7 @@ public interface ScheduleManagerMBean extends NotificationEmitter {
     void triggerJob(KeyEntry jobKey, Map<String, String> jobDataMap) throws SchedulerException;
 
     Instant scheduleJob(Trigger trigger) throws SchedulerException;
+
+    /** Trigger history, newest first. */
+    List<HistoryEntry> getHistory(int limit) throws SQLException;
 }
