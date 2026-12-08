@@ -71,4 +71,28 @@ public class ScriptJobTest {
     public void aScriptThatSucceedsPasses() throws Exception {
         ScriptJob.checkResult(TaskResult.builder().success(true).build(), JobKey.jobKey("lineup", "shows"));
     }
+
+    @Test
+    public void aScriptFailureCarriesTheScriptErrorAsItsCause() {
+        TaskResult failed = TaskResult.builder().name("lineup").group("shows").success(false)
+                .exception(net.akaritakai.stream.models.telemetry.ExceptionEvent.builder()
+                        .message("ReferenceError: greeting is not defined")
+                        .stackTrace(new net.akaritakai.stream.models.telemetry.StackTraceEntry[]{
+                                net.akaritakai.stream.models.telemetry.StackTraceEntry.builder()
+                                        .fileName("lineup.js").lineNumber(3).columnNumber(7).build()})
+                        .cause(net.akaritakai.stream.models.telemetry.ExceptionEvent.builder()
+                                .message("root cause").build())
+                        .build())
+                .build();
+        JobExecutionException e = assertThrows(JobExecutionException.class,
+                () -> ScriptJob.checkResult(failed, JobKey.jobKey("lineup", "shows")));
+
+        Throwable cause = e.getCause();
+        assertNotNull("the script's error should be the cause", cause);
+        assertEquals("ReferenceError: greeting is not defined", cause.getMessage());
+        assertEquals("lineup.js", cause.getStackTrace()[0].getFileName());
+        assertEquals(3, cause.getStackTrace()[0].getLineNumber());
+        assertEquals("root cause", cause.getCause().getMessage());
+        assertEquals("Script shows.lineup failed: ReferenceError: greeting is not defined", e.getMessage());
+    }
 }

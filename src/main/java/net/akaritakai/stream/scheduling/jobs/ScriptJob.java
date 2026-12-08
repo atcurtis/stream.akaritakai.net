@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.models.quartz.TaskEntry;
 import net.akaritakai.stream.models.quartz.TaskResult;
 import net.akaritakai.stream.models.telemetry.ExceptionEvent;
+import net.akaritakai.stream.models.telemetry.StackTraceEntry;
 import net.akaritakai.stream.scheduling.Utils;
 import net.akaritakai.stream.script.ScriptManagerMBean;
 import org.quartz.JobExecutionContext;
@@ -59,7 +60,35 @@ public class ScriptJob extends AbstractJob {
                 message = e.getMessage();
             }
         }
-        throw new JobExecutionException("Script " + script + " failed" + (message == null ? "" : ": " + message));
+        throw new JobExecutionException("Script " + script + " failed" + (message == null ? "" : ": " + message),
+                ScriptError.of(result.getException()));
+    }
+
+    /**
+     * The script's error, rebuilt from the record the script manager returns: the original exception
+     * stays inside the script manager, so this carries its message, causes and stack frames instead.
+     */
+    public static final class ScriptError extends Exception {
+        private ScriptError(String message, Throwable cause) {
+            super(message, cause);
+        }
+
+        static ScriptError of(ExceptionEvent event) {
+            if (event == null) {
+                return null;
+            }
+            ScriptError error = new ScriptError(event.getMessage(), of(event.getCause()));
+            StackTraceEntry[] entries = event.getStackTrace();
+            StackTraceElement[] frames = new StackTraceElement[entries == null ? 0 : entries.length];
+            for (int i = 0; i < frames.length; i++) {
+                StackTraceEntry entry = entries[i];
+                // The record keeps no class names; a frame without a method is the script itself.
+                frames[i] = new StackTraceElement("", entry.getMethodName() == null ? "<script>" : entry.getMethodName(),
+                        entry.getFileName(), entry.getLineNumber());
+            }
+            error.setStackTrace(frames);
+            return error;
+        }
     }
 
     @Override
