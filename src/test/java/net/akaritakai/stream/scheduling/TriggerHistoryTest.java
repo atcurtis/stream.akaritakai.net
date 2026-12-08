@@ -90,6 +90,38 @@ public class TriggerHistoryTest {
         assertEquals("boom", fired.getError());
     }
     @Test
+    public void misfireReportedInsideQuartzTransactionIsRecorded() throws Exception {
+        Scheduler scheduler = TestDatabase.scheduler();
+        TriggerListener plugin = scheduler.getListenerManager().getTriggerListener("persistentTriggerHistory");
+        assertNotNull("history plugin should be registered", plugin);
+        Trigger trigger = TriggerBuilder.newTrigger().withIdentity("hist-misfire", "test")
+                .forJob("hist-misfire-job", "test").build();
+        // Quartz reports misfires while it holds the database write lock in its own transaction.
+        try (Connection quartzTx = DBConnectionManager.getInstance().getConnection("myDS")) {
+            quartzTx.setAutoCommit(false);
+            try (java.sql.Statement stmt = quartzTx.createStatement()) {
+                stmt.executeUpdate("UPDATE QRTZ_LOCKS SET LOCK_NAME=LOCK_NAME");
+            }
+            long start = System.currentTimeMillis();
+            plugin.triggerMisfired(trigger);
+            assertTrue("listener must not wait on Quartz's transaction", System.currentTimeMillis() - start < 1000);
+            quartzTx.commit();
+        }
+        long deadline = System.currentTimeMillis() + 10_000;
+        Optional<HistoryEntry> misfired = Optional.empty();
+        while (misfired.isEmpty() && System.currentTimeMillis() < deadline) {
+            try (Connection conn = DBConnectionManager.getInstance().getConnection("myDS")) {
+                misfired = reason(PersistentTriggerHistoryPlugin.readHistory(conn, 1000).stream()
+                        .filter(e -> e.getTrigger().getName().equals("hist-misfire"))
+                        .collect(Collectors.toList()), "MISFIRED");
+            }
+            Thread.sleep(50);
+        }
+        assertTrue("no MISFIRED row", misfired.isPresent());
+        assertEquals(KeyEntry.builder().name("hist-misfire-job").group("test").build(), misfired.get().getJob());
+    }
+
+    @Test
     public void migrateUpgradesOldTableKeepingRows() throws Exception {
         java.io.File file = java.io.File.createTempFile("history-migrate-", ".db");
         file.deleteOnExit();

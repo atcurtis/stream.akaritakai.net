@@ -21,12 +21,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
  * Records every trigger firing, misfire and completion in HISTORY_TRIGGERS, with the job it ran and,
  * if the job threw, the error. One-shot triggers are deleted by Quartz once they fire, so this table is
  * the only record that a scheduled change ran.
+ *
+ * <p>Writes go through one background thread, in event order. Quartz reports misfires from inside its own
+ * write transaction, so writing on the calling thread would wait on that transaction and fail with
+ * SQLITE_BUSY.
  */
 public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport implements SchedulerPlugin, JobListener {
     private static final String CREATE_TABLE = "CREATE TABLE %s ("
@@ -165,23 +173,51 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
 
     @Override
     public void shutdown() {
+        writer.shutdown();
+        try {
+            if (!writer.awaitTermination(10, TimeUnit.SECONDS)) {
+                getLog().warn("Trigger history writer did not finish; some events may be lost");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
+
+    private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "trigger-history-writer");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private long lastInsertTime;
 
+    /** Takes a unique, increasing timestamp now and queues the insert behind earlier writes. */
     protected synchronized void insertEvent(Trigger trigger, String instanceId, String reason, String result) {
+        long now = Instant.now().toEpochMilli();
+        while (now <= lastInsertTime) {
+            LockSupport.parkUntil(now + 1);
+            now = Instant.now().toEpochMilli();
+        }
+        lastInsertTime = now;
+        long timestamp = now;
+        submit(() -> writeEvent(timestamp, trigger, instanceId, reason, result));
+    }
+
+    private void submit(Runnable write) {
+        try {
+            writer.execute(write);
+        } catch (RejectedExecutionException ex) {
+            getLog().warn("Trigger history writer is shut down; event not recorded");
+        }
+    }
+
+    private void writeEvent(long timestamp, Trigger trigger, String instanceId, String reason, String result) {
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(true);
             try (PreparedStatement stmt = conn.prepareStatement("INSERT INTO HISTORY_TRIGGERS"
                     + " (EVENT_TIMESTAMP,SCHED_NAME,TRIGGER_NAME,TRIGGER_GROUP,INSTANCE_ID,REASON,RESULT,JOB_NAME,JOB_GROUP)"
                     + " VALUES (?,?,?,?,?,?,?,?,?)")) {
-                Instant now = Instant.now();
-                while (now.toEpochMilli() <= lastInsertTime) {
-                    LockSupport.parkUntil(now.toEpochMilli() + 1);
-                    now = Instant.now();
-                }
-                lastInsertTime = now.toEpochMilli();
-                stmt.setLong(1, now.toEpochMilli());
+                stmt.setLong(1, timestamp);
                 stmt.setString(2, schedulerName);
                 stmt.setString(3, trigger.getKey().getName());
                 stmt.setString(4, trigger.getKey().getGroup());
@@ -229,19 +265,21 @@ public class PersistentTriggerHistoryPlugin extends TriggerListenerSupport imple
             return;
         }
         String message = errorMessage(jobException);
-        synchronized (this) {
+        String instanceId = context.getFireInstanceId();
+        // Queued on the writer so it runs after the FIRED insert it updates.
+        submit(() -> {
             try (Connection conn = getConnection()) {
                 conn.setAutoCommit(true);
                 try (PreparedStatement stmt = conn.prepareStatement("UPDATE HISTORY_TRIGGERS SET ERROR=?"
                         + " WHERE INSTANCE_ID=? AND REASON='FIRED'")) {
                     stmt.setString(1, message);
-                    stmt.setString(2, context.getFireInstanceId());
+                    stmt.setString(2, instanceId);
                     stmt.executeUpdate();
                 }
             } catch (Exception ex) {
                 getLog().error("Unable to record job error", ex);
             }
-        }
+        });
     }
 
     static String errorMessage(Throwable t) {
