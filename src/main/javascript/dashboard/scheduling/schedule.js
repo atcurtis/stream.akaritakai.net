@@ -99,10 +99,10 @@ export function formatLocal(epochMs) {
   return epochMs == null ? '' : new Date(epochMs).toLocaleString();
 }
 
-/** A job run time: "42 ms", "1.5 s", or "2m 05s" from a minute up. */
+/** A job run time: "42 ms", "1.5 s", or "2m 05s" from a minute up; blank when there is none. */
 export function formatDuration(ms) {
-  if (ms == null) {
-    return '';
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    return ''; // includes the '' bootstrap-vue passes for an empty cell
   }
   if (ms < 1000) {
     return `${ms} ms`;

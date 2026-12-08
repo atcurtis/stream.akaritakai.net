@@ -127,3 +127,9 @@ test('formatDurationScalesUnits', () => {
   assert.equal(formatDuration(125_000), '2m 05s');
   assert.equal(formatDuration(3_725_000), '62m 05s');
 });
+
+test('formatDurationIsBlankForTheEmptyCellValue', () => {
+  // bootstrap-vue hands a cell slot '' when the row has no value.
+  assert.equal(formatDuration(''), '');
+  assert.equal(formatDuration('abc'), '');
+});
