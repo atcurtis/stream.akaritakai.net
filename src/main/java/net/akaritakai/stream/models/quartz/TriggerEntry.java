@@ -50,6 +50,27 @@ public class TriggerEntry {
 
     int misfireInstruction;
 
+    /** Quartz trigger state: NORMAL, PAUSED, COMPLETE, ERROR, BLOCKED or NONE. */
+    String state;
+
+    /** SIMPLE, CALENDAR, CRON or OTHER. */
+    String scheduleType;
+
+    String cronExpression;
+
+    String timeZone;
+
+    /** Milliseconds between firings of a SIMPLE trigger. */
+    Long repeatInterval;
+
+    Integer repeatCount;
+
+    Integer timesTriggered;
+
+    Integer repeatIntervalValue;
+
+    String repeatIntervalUnit;
+
     @JsonPOJOBuilder(withPrefix = "")
     public static class TriggerEntryBuilder implements TriggerEntryBuilderMixin {
     }

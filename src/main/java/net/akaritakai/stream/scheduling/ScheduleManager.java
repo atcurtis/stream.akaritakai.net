@@ -128,10 +128,14 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/job/delete", new DeleteJobsHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/interrupt", new InterruptJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/pause", new PauseJobHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/job/resume", new ResumeJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/trigger", new TriggerJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/triggers", new TriggersHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/reset", new ResetTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/pause", new PauseTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/resume", new ResumeTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/delete", new DeleteTriggerHandler(vertx, auth));
 
         router.registerPostApiHandler("/state/list", new StateListHandler(vertx, auth));
         router.registerPostApiHandler("/state/set", new StateSetHandler(vertx, auth));
@@ -227,6 +231,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
                 .persist(detail.isPersistJobDataAfterExecution())
                 .concurrent(!detail.isConcurrentExecutionDisallowed())
                 .recoverable(detail.requestsRecovery())
+                .interruptible(InterruptableJob.class.isAssignableFrom(detail.getJobClass()))
                 .build();
     }
 
@@ -241,8 +246,12 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
 
     @Override
     public TriggerEntry getTrigger(KeyEntry triggerKey) throws SchedulerException {
-        Trigger trigger = _scheduler.getTrigger(triggerKey(triggerKey));
-        return TriggerEntry.builder()
+        TriggerKey key = triggerKey(triggerKey);
+        return triggerEntry(_scheduler.getTrigger(key), _scheduler.getTriggerState(key));
+    }
+
+    public static TriggerEntry triggerEntry(Trigger trigger, Trigger.TriggerState state) {
+        TriggerEntry.TriggerEntryBuilder builder = TriggerEntry.builder()
                 .key(keyEntry(trigger.getKey()))
                 .job(keyEntry(trigger.getJobKey()))
                 .jobDataMap(jobDataMap(trigger.getJobDataMap()))
@@ -256,7 +265,29 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
                 .previousFireTime(toInstant(trigger.getPreviousFireTime()))
                 .finalFireTime(toInstant(trigger.getFinalFireTime()))
                 .misfireInstruction(trigger.getMisfireInstruction())
-                .build();
+                .state(state == null ? null : state.name());
+        if (trigger instanceof CronTrigger) {
+            CronTrigger cron = (CronTrigger) trigger;
+            builder.scheduleType("CRON")
+                    .cronExpression(cron.getCronExpression())
+                    .timeZone(cron.getTimeZone() == null ? null : cron.getTimeZone().getID());
+        } else if (trigger instanceof SimpleTrigger) {
+            SimpleTrigger simple = (SimpleTrigger) trigger;
+            builder.scheduleType("SIMPLE")
+                    .repeatInterval(simple.getRepeatInterval())
+                    .repeatCount(simple.getRepeatCount())
+                    .timesTriggered(simple.getTimesTriggered());
+        } else if (trigger instanceof CalendarIntervalTrigger) {
+            CalendarIntervalTrigger calendar = (CalendarIntervalTrigger) trigger;
+            builder.scheduleType("CALENDAR")
+                    .repeatIntervalValue(calendar.getRepeatInterval())
+                    .repeatIntervalUnit(calendar.getRepeatIntervalUnit().name())
+                    .timesTriggered(calendar.getTimesTriggered())
+                    .timeZone(calendar.getTimeZone() == null ? null : calendar.getTimeZone().getID());
+        } else {
+            builder.scheduleType("OTHER");
+        }
+        return builder.build();
     }
 
     @Override
@@ -302,6 +333,32 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         for (KeyEntry jobKey : jobKeys) {
             _scheduler.pauseJob(jobKey(jobKey));
         }
+    }
+
+    @Override
+    public void resumeJobs(Set<KeyEntry> jobKeys) throws SchedulerException {
+        for (KeyEntry jobKey : jobKeys) {
+            _scheduler.resumeJob(jobKey(jobKey));
+        }
+    }
+
+    @Override
+    public void pauseTriggers(Set<KeyEntry> triggerKeys) throws SchedulerException {
+        for (KeyEntry triggerKey : triggerKeys) {
+            _scheduler.pauseTrigger(triggerKey(triggerKey));
+        }
+    }
+
+    @Override
+    public void resumeTriggers(Set<KeyEntry> triggerKeys) throws SchedulerException {
+        for (KeyEntry triggerKey : triggerKeys) {
+            _scheduler.resumeTrigger(triggerKey(triggerKey));
+        }
+    }
+
+    @Override
+    public boolean unscheduleJobs(Set<KeyEntry> triggerKeys) throws SchedulerException {
+        return _scheduler.unscheduleJobs(triggerKeys.stream().map(Utils::triggerKey).collect(Collectors.toList()));
     }
 
     @Override

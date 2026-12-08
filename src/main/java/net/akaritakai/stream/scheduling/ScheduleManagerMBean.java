@@ -49,6 +49,14 @@ public interface ScheduleManagerMBean extends NotificationEmitter {
 
     void pauseJobs(Set<KeyEntry> jobKeys) throws SchedulerException;
 
+    void resumeJobs(Set<KeyEntry> jobKeys) throws SchedulerException;
+
+    void pauseTriggers(Set<KeyEntry> triggerKeys) throws SchedulerException;
+
+    void resumeTriggers(Set<KeyEntry> triggerKeys) throws SchedulerException;
+
+    boolean unscheduleJobs(Set<KeyEntry> triggerKeys) throws SchedulerException;
+
     void resetTriggerFromErrorState(KeyEntry triggerKey) throws SchedulerException;
 
     void triggerJob(KeyEntry jobKey, Map<String, String> jobDataMap) throws SchedulerException;

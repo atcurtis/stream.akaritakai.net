@@ -28,6 +28,8 @@ public class JobEntry {
 
     boolean recoverable;
 
+    boolean interruptible;
+
     @JsonPOJOBuilder(withPrefix = "")
     public static class JobEntryBuilder {
     }
