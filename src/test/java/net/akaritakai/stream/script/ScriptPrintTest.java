@@ -11,7 +11,6 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.slf4j.LoggerFactory;
 
-import javax.script.ScriptEngineManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +27,7 @@ import static org.junit.Assert.*;
 @Category(UnitTests.class)
 public class ScriptPrintTest {
     private static ScriptManager newManager() {
-        return new ScriptManager(new ScriptEngineManager().getEngineByMimeType("application/javascript"));
+        return new ScriptManager();
     }
 
     /** A run's result and the messages its logger received, without their [NNNN] prefixes. */
@@ -76,7 +75,7 @@ public class ScriptPrintTest {
                     start.await(10, TimeUnit.SECONDS);
                     return run(manager, token + "-" + UUID.randomUUID(),
                             "for (var i = 0; i < " + lines + "; i++) { print('" + token + " line ' + i); "
-                                    + "java.lang.Thread.sleep(1); }");
+                                    + "var until = Date.now() + 1; while (Date.now() < until) {} }");
                 }));
             }
             for (int s = 0; s < scripts; s++) {
