@@ -13,28 +13,28 @@ import net.akaritakai.stream.scheduling.StateStoreMBean;
 import net.akaritakai.stream.scheduling.Utils;
 import net.akaritakai.stream.streamer.StreamerMBean;
 import net.akaritakai.stream.telemetry.TelemetryStoreMBean;
+import org.mozilla.javascript.*;
 import org.quartz.utils.DBConnectionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.management.ObjectName;
-import javax.script.*;
+import javax.script.ScriptException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
-import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -46,36 +46,30 @@ public class ScriptManager implements ScriptManagerMBean {
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
     /** Run before each script to give it the standard console and localStorage; see the files. */
-    private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"));
+    private static final List<Prelude> PRELUDES = List.of(new Prelude("console.js"), new Prelude("storage.js"));
+    /** The name scripts' own code is evaluated under, as with Rhino's javax.script engine. */
+    private static final String SCRIPT_SOURCE_NAME = "eval";
 
-    /**
-     * Only a template: each run gets a fresh engine from its factory, because a Rhino engine shares its
-     * standard objects (Array, JSON, Math...) and its print output between everything it evaluates.
-     */
-    private final ScriptEngine _scriptEngine;
+    private record Prelude(String name, String code) {
+        Prelude(String name) {
+            this(name, readResource(name));
+        }
+    }
+
     /** Backs scripts' localStorage; null means the state store MBean. */
     private final Map<String, Object> _state;
 
     public ScriptManager(TouchTimer timer) {
-        this(new ScriptEngineManager().getEngineByMimeType("application/javascript"));
-        LOG.info("ScriptEngine: {}", _scriptEngine);
-
-        Bindings bindings = _scriptEngine.getBindings(ScriptContext.ENGINE_SCOPE);
-        bindings.put("polyglot.js.allowHostAccess", true);
-        bindings.put("polyglot.js.allowHostClassLookup", (Predicate<String>) s -> {
-            LOG.warn("ScriptEngine class lookup: {}", s);
-            return true;
-        });
-        timer.touch("ScriptEngine: {}", _scriptEngine);
+        this((Map<String, Object>) null);
+        timer.touch("ScriptManager: sandboxed Rhino {}", Context.class.getPackage().getImplementationVersion());
     }
 
-    public ScriptManager(ScriptEngine scriptEngine) {
-        this(scriptEngine, null);
+    public ScriptManager() {
+        this((Map<String, Object>) null);
     }
 
     /** For tests: state stands in for the state store behind scripts' localStorage. */
-    ScriptManager(ScriptEngine scriptEngine, Map<String, Object> state) {
-        _scriptEngine = scriptEngine;
+    ScriptManager(Map<String, Object> state) {
         _state = state;
     }
 
@@ -113,21 +107,6 @@ public class ScriptManager implements ScriptManagerMBean {
         Logger log = getLogger(task);
         AtomicInteger logSequence = new AtomicInteger();
 
-        ScriptContext context = new SimpleScriptContext();
-        ScriptEngine engine = _scriptEngine.getFactory().getScriptEngine();
-        context.setBindings(engine.createBindings(), ScriptContext.ENGINE_SCOPE);
-        context.setReader(Reader.nullReader());
-        context.setErrorWriter(new StringWriter() {
-            @Override
-            public void flush() {
-                super.flush();
-                synchronized (getBuffer()) {
-                    log.warn("[{}] {}", String.format("%04d", logSequence.incrementAndGet()),
-                            trimCrLf(getBuffer().toString()));
-                    getBuffer().setLength(0);
-                }
-            }
-        });
         StringWriter stdout = new StringWriter() {
             private int position;
             @Override
@@ -140,20 +119,9 @@ public class ScriptManager implements ScriptManagerMBean {
                 }
             }
         };
-        context.setWriter(stdout);
 
-        Bindings scope = context.getBindings(ScriptContext.ENGINE_SCOPE);
-
-        scope.put("polyglot.js.allowHostAccess", true);
-        scope.put("polyglot.js.allowHostClassLookup", new Predicate<String>() {
-            @Override
-            public boolean test(String className) {
-                LOG.info("Class Lookup: {}", className);
-                return true;
-            }
-        });
-
-        scope.put("log", log);
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("log", scriptLog(log));
         scope.put("job", jobData);
         scope.put("console", new ScriptConsole(log, logSequence));
         scope.put("localStorage", new ScriptStorage(
@@ -167,12 +135,9 @@ public class ScriptManager implements ScriptManagerMBean {
         expose(scope, "state", stateStoreName, StateStoreMBean.class);
         expose(scope, "fortune", fortuneStoreName, FortuneStoreMBean.class);
 
-        try {
+        try (Context cx = ScriptSandbox.CONTEXTS.enterContext()) {
             resultBuilder.success(false);
-            for (String prelude : PRELUDES) {
-                engine.eval(prelude, context);
-            }
-            Object result = engine.eval(new StringReader(task.getCode()), context);
+            Object result = run(cx, scope, stdout, task.getCode());
             resultBuilder.success(true);
 
             if (result != null) {
@@ -190,6 +155,11 @@ public class ScriptManager implements ScriptManagerMBean {
             }
         } catch (Throwable e) {
             log.debug("Exception", e);
+            if (e instanceof RhinoException re) {
+                // Reported as Rhino's javax.script engine did, so the message, file and line stay the same.
+                e = new ScriptException(ScriptSandbox.explain(re.getMessage()), re.sourceName(), re.lineNumber(),
+                        re.columnNumber());
+            }
             resultBuilder.exception(ExceptionConverter.INSTANCE.convert(e));
         } finally {
             resultBuilder.stdout(stdout.toString());
@@ -197,7 +167,55 @@ public class ScriptManager implements ScriptManagerMBean {
         return resultBuilder.build();
     }
 
-    private void expose(Bindings scope, String name, ObjectName objectName, Class<?> beanClass) {
+    /**
+     * Evaluates the preludes and then the script in a fresh scope, so nothing is shared between runs.
+     * The scope holds Rhino's safe standard objects (no java or Packages), the given objects and a print
+     * that writes to this run's output; scripts' result is converted as Rhino's javax.script engine did.
+     */
+    private static Object run(Context cx, Map<String, Object> globals, StringWriter stdout, String code) {
+        ScriptableObject scope = cx.initSafeStandardObjects();
+        globals.forEach((name, value) -> ScriptableObject.putProperty(scope, name, value instanceof Class<?> type
+                ? new NativeJavaClass(scope, type) : Context.javaToJS(value, scope, cx)));
+        scope.defineProperty("print", new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope)) {
+            @Override
+            public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
+                // Like Rhino's javax.script print: the arguments with no separator, then a newline.
+                StringBuilder line = new StringBuilder();
+                for (Object arg : args) {
+                    line.append(Context.toString(arg));
+                }
+                stdout.write(line.append('\n').toString());
+                stdout.flush();
+                return Undefined.instance;
+            }
+
+            @Override
+            public String getFunctionName() {
+                return "print";
+            }
+        }, ScriptableObject.DONTENUM);
+        for (Prelude prelude : PRELUDES) {
+            cx.evaluateString(scope, prelude.code(), prelude.name(), 1, null);
+        }
+        return Context.jsToJava(cx.evaluateString(scope, code, SCRIPT_SOURCE_NAME, 1, null), Object.class);
+    }
+
+    /**
+     * The script's logger as a plain SLF4J {@link Logger}: a proxy, so scripts can log but can't reach the
+     * logging implementation behind it.
+     */
+    private static Logger scriptLog(Logger log) {
+        return (Logger) Proxy.newProxyInstance(Logger.class.getClassLoader(), new Class<?>[]{Logger.class},
+                (proxy, method, args) -> {
+                    try {
+                        return method.invoke(log, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+    }
+
+    private void expose(Map<String, Object> scope, String name, ObjectName objectName, Class<?> beanClass) {
         assert beanClass.isInterface() && beanClass.getSimpleName().endsWith("MBean");
 
         scope.put(name, Utils.beanProxy(objectName, beanClass));
@@ -209,7 +227,7 @@ public class ScriptManager implements ScriptManagerMBean {
         }
     }
 
-    private void exposeType(Bindings scope, Class<?> type, HashSet<Class<?>> seen) {
+    private void exposeType(Map<String, Object> scope, Class<?> type, HashSet<Class<?>> seen) {
         if (type == null || !seen.add(type)) {
             return;
         }
@@ -230,7 +248,7 @@ public class ScriptManager implements ScriptManagerMBean {
         }
     }
 
-    private void exposeForMethod(Bindings scope, Method m, HashSet<Class<?>> seen) {
+    private void exposeForMethod(Map<String, Object> scope, Method m, HashSet<Class<?>> seen) {
         exposeType(scope, m.getReturnType(), seen);
         for (Class<?> type : m.getParameterTypes()) {
             exposeType(scope, type, seen);

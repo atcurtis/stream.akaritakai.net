@@ -181,6 +181,13 @@
             <version>3.50.3.0</version>
         </dependency>
 
+        <!-- Scripts run on Rhino directly, so ScriptManager can sandbox them (see ScriptSandbox). -->
+        <dependency>
+            <groupId>org.mozilla</groupId>
+            <artifactId>rhino</artifactId>
+            <version>1.8.1</version>
+        </dependency>
+
         <dependency>
             <groupId>org.mozilla</groupId>
             <artifactId>rhino-engine</artifactId>
