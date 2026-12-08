@@ -11,6 +11,7 @@ import net.akaritakai.stream.debug.JobTouchTimerPlugin;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.handler.RouterHelper;
 import net.akaritakai.stream.handler.quartz.*;
+import net.akaritakai.stream.handler.script.*;
 import net.akaritakai.stream.models.quartz.JobEntry;
 import net.akaritakai.stream.models.quartz.JobExecution;
 import net.akaritakai.stream.models.quartz.KeyEntry;
@@ -51,8 +52,13 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public static SchedulerFactory createFactory() throws Exception {
+        return createFactory(JDBC_URL, "QuartzScheduler", true);
+    }
+
+    public static SchedulerFactory createFactory(String jdbcUrl, String schedulerName, boolean jmxExport) throws Exception {
         StdSchedulerFactory schedulerFactory = new StdSchedulerFactory();
         Properties schedulerProperties = new Properties();
+        schedulerProperties.setProperty("org.quartz.scheduler.instanceName", schedulerName);
         schedulerProperties.setProperty("org.quartz.threadPool.class", org.quartz.simpl.SimpleThreadPool.class.getName());
         schedulerProperties.setProperty("org.quartz.threadPool.threadCount", "4");
         schedulerProperties.setProperty("org.quartz.jobStore.class", SqlLiteJobStoreTX.class.getName());
@@ -60,8 +66,8 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         schedulerProperties.setProperty("org.quartz.jobStore.dataSource", "myDS");
         schedulerProperties.setProperty("org.quartz.jobStore.useProperties", "true");
         schedulerProperties.setProperty("org.quartz.dataSource.myDS.driver", JDBC.class.getName());
-        schedulerProperties.setProperty("org.quartz.dataSource.myDS.URL", JDBC_URL);
-        schedulerProperties.setProperty("org.quartz.scheduler.jmx.export", "true");
+        schedulerProperties.setProperty("org.quartz.dataSource.myDS.URL", jdbcUrl);
+        schedulerProperties.setProperty("org.quartz.scheduler.jmx.export", String.valueOf(jmxExport));
         schedulerProperties.setProperty("org.quartz.scheduler.jmx.objectName", "net.akaritakai.stream:type=Scheduler");
         schedulerProperties.setProperty("org.quartz.plugin.loggingJobHistory.class", LoggingJobHistoryPlugin.class.getName());
         schedulerProperties.setProperty("org.quartz.plugin.loggingTriggerHistory.class", LoggingTriggerHistoryPlugin.class.getName());
@@ -119,6 +125,11 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/triggers", new TriggersHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/reset", new ResetTriggerHandler(vertx, auth));
+
+        router.registerPostApiHandler("/script/list", new ScriptListHandler(vertx, auth));
+        router.registerPostApiHandler("/script/load", new ScriptLoadHandler(vertx, auth));
+        router.registerPostApiHandler("/script/save", new ScriptSaveHandler(vertx, auth));
+        router.registerPostApiHandler("/script/delete", new ScriptDeleteHandler(vertx, auth));
     }
 
     public Scheduler scheduler() {

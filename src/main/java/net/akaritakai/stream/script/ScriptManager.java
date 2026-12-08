@@ -238,6 +238,17 @@ public class ScriptManager implements ScriptManagerMBean {
     }
 
     @Override
+    public boolean deleteTask(String name, String group) throws SQLException {
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement("DELETE FROM SCRIPT_STORE"
+                     + " WHERE SCRIPT_NAME=? AND SCRIPT_GROUP=?")) {
+            stmt.setString(1, name);
+            stmt.setString(2, group);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    @Override
     public Set<String> getAllTaskGroups() throws SQLException {
         HashSet<String> groupNames = new HashSet<>();
         try (Connection conn = getConnection();
@@ -254,7 +265,7 @@ public class ScriptManager implements ScriptManagerMBean {
     public Set<String> getAllTaskNames(String group) throws SQLException {
         HashSet<String> groupNames = new HashSet<>();
         try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement("SELECT SCRIPT_GROUP FROM SCRIPT_STORE WHERE SCRIPT_GROUP=?")) {
+             PreparedStatement stmt = conn.prepareStatement("SELECT SCRIPT_NAME FROM SCRIPT_STORE WHERE SCRIPT_GROUP=?")) {
             stmt.setString(1, group);
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
