@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "web-test-runner src/*/javascript/**/*.test.js --node-resolve",
+    "test": "node --test 'src/test/javascript/**/*.spec.js' && web-test-runner src/*/javascript/**/*.test.js --node-resolve",
     "lint": "eslint . --fix"
   },
   "dependencies": {

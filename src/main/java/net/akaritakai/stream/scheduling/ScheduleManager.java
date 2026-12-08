@@ -11,6 +11,9 @@ import net.akaritakai.stream.debug.JobTouchTimerPlugin;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.handler.RouterHelper;
 import net.akaritakai.stream.handler.quartz.*;
+import net.akaritakai.stream.handler.script.*;
+import net.akaritakai.stream.handler.state.*;
+import net.akaritakai.stream.models.quartz.HistoryEntry;
 import net.akaritakai.stream.models.quartz.JobEntry;
 import net.akaritakai.stream.models.quartz.JobExecution;
 import net.akaritakai.stream.models.quartz.KeyEntry;
@@ -51,8 +54,13 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public static SchedulerFactory createFactory() throws Exception {
+        return createFactory(JDBC_URL, "QuartzScheduler", true);
+    }
+
+    public static SchedulerFactory createFactory(String jdbcUrl, String schedulerName, boolean jmxExport) throws Exception {
         StdSchedulerFactory schedulerFactory = new StdSchedulerFactory();
         Properties schedulerProperties = new Properties();
+        schedulerProperties.setProperty("org.quartz.scheduler.instanceName", schedulerName);
         schedulerProperties.setProperty("org.quartz.threadPool.class", org.quartz.simpl.SimpleThreadPool.class.getName());
         schedulerProperties.setProperty("org.quartz.threadPool.threadCount", "4");
         schedulerProperties.setProperty("org.quartz.jobStore.class", SqlLiteJobStoreTX.class.getName());
@@ -60,8 +68,8 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         schedulerProperties.setProperty("org.quartz.jobStore.dataSource", "myDS");
         schedulerProperties.setProperty("org.quartz.jobStore.useProperties", "true");
         schedulerProperties.setProperty("org.quartz.dataSource.myDS.driver", JDBC.class.getName());
-        schedulerProperties.setProperty("org.quartz.dataSource.myDS.URL", JDBC_URL);
-        schedulerProperties.setProperty("org.quartz.scheduler.jmx.export", "true");
+        schedulerProperties.setProperty("org.quartz.dataSource.myDS.URL", jdbcUrl);
+        schedulerProperties.setProperty("org.quartz.scheduler.jmx.export", String.valueOf(jmxExport));
         schedulerProperties.setProperty("org.quartz.scheduler.jmx.objectName", "net.akaritakai.stream:type=Scheduler");
         schedulerProperties.setProperty("org.quartz.plugin.loggingJobHistory.class", LoggingJobHistoryPlugin.class.getName());
         schedulerProperties.setProperty("org.quartz.plugin.loggingTriggerHistory.class", LoggingTriggerHistoryPlugin.class.getName());
@@ -79,26 +87,39 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public void setup() throws SchedulerException {
-        Scheduler scheduler = scheduler();
+        installJobs(scheduler());
+    }
 
-        if (!scheduler.checkExists(JobKey.jobKey("ChatEnable"))) {
-            scheduler.addJob(JobBuilder.newJob(ChatEnableJob.class).withIdentity("ChatEnable").storeDurably().build(), false);
+    /**
+     * Adds the built-in jobs, and brings the description of any that already exist up to date,
+     * keeping their job data and triggers.
+     */
+    static synchronized void installJobs(Scheduler scheduler) throws SchedulerException {
+        installJob(scheduler, "ChatEnable", ChatEnableJob.class, ChatEnableJob.DESCRIPTION);
+        installJob(scheduler, "ChatDisable", ChatDisableJob.class, ChatDisableJob.DESCRIPTION);
+        installJob(scheduler, "ChatSend", ChatSendJob.class, ChatSendJob.DESCRIPTION);
+        installJob(scheduler, "StreamPlay", StreamPlayJob.class, StreamPlayJob.DESCRIPTION);
+        installJob(scheduler, "SetVariables", SetVariablesJob.class, SetVariablesJob.DESCRIPTION);
+        installJob(scheduler, "StreamStop", StreamStopJob.class, StreamStopJob.DESCRIPTION);
+        installJob(scheduler, "Script", ScriptJob.class, ScriptJob.DESCRIPTION);
+        installJob(scheduler, "DoesNothing", DoesNothing.class, DoesNothing.DESCRIPTION);
+    }
+
+    static void installJob(Scheduler scheduler, String name, Class<? extends Job> jobClass, String description)
+            throws SchedulerException {
+        JobDetail existing = scheduler.getJobDetail(JobKey.jobKey(name));
+        if (existing == null) {
+            try {
+                scheduler.addJob(JobBuilder.newJob(jobClass).withIdentity(name).withDescription(description)
+                        .storeDurably().build(), false);
+                return;
+            } catch (ObjectAlreadyExistsException e) {
+                existing = scheduler.getJobDetail(JobKey.jobKey(name)); // added meanwhile; update it instead
+            }
         }
-
-        if (!scheduler.checkExists(JobKey.jobKey("ChatDisable"))) {
-            scheduler.addJob(JobBuilder.newJob(ChatDisableJob.class).withIdentity("ChatDisable").storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("ChatSend"))) {
-            scheduler.addJob(JobBuilder.newJob(ChatSendJob.class).withIdentity("ChatSend").storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("StreamPlay"))) {
-            scheduler.addJob(JobBuilder.newJob(StreamPlayJob.class).withIdentity("StreamPlay").storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("StreamStop"))) {
-            scheduler.addJob(JobBuilder.newJob(StreamStopJob.class).withIdentity("StreamStop").storeDurably().build(), false);
+        if (!description.equals(existing.getDescription())) {
+            // Replacing a job keeps its triggers.
+            scheduler.addJob(existing.getJobBuilder().withDescription(description).build(), true);
         }
     }
 
@@ -109,16 +130,31 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/pauseAll", new PauseAllHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/resumeAll", new ResumeAllHandler(vertx, auth));
 
+        router.registerPostApiHandler("/quartz/history", new HistoryHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/events", new SchedulerEventsHandler(vertx, auth, SchedulerEvents.GLOBAL));
         router.registerPostApiHandler("/quartz/jobs", new JobsHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/current", new ExecutingJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/create", new CreateJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/delete", new DeleteJobsHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/interrupt", new InterruptJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/pause", new PauseJobHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/job/resume", new ResumeJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/job/trigger", new TriggerJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/triggers", new TriggersHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/reset", new ResetTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/pause", new PauseTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/resume", new ResumeTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/delete", new DeleteTriggerHandler(vertx, auth));
+
+        router.registerPostApiHandler("/state/list", new StateListHandler(vertx, auth));
+        router.registerPostApiHandler("/state/set", new StateSetHandler(vertx, auth));
+        router.registerPostApiHandler("/state/delete", new StateDeleteHandler(vertx, auth));
+
+        router.registerPostApiHandler("/script/list", new ScriptListHandler(vertx, auth));
+        router.registerPostApiHandler("/script/load", new ScriptLoadHandler(vertx, auth));
+        router.registerPostApiHandler("/script/save", new ScriptSaveHandler(vertx, auth));
+        router.registerPostApiHandler("/script/delete", new ScriptDeleteHandler(vertx, auth));
     }
 
     public Scheduler scheduler() {
@@ -205,6 +241,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
                 .persist(detail.isPersistJobDataAfterExecution())
                 .concurrent(!detail.isConcurrentExecutionDisallowed())
                 .recoverable(detail.requestsRecovery())
+                .interruptible(InterruptableJob.class.isAssignableFrom(detail.getJobClass()))
                 .build();
     }
 
@@ -219,8 +256,12 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
 
     @Override
     public TriggerEntry getTrigger(KeyEntry triggerKey) throws SchedulerException {
-        Trigger trigger = _scheduler.getTrigger(triggerKey(triggerKey));
-        return TriggerEntry.builder()
+        TriggerKey key = triggerKey(triggerKey);
+        return triggerEntry(_scheduler.getTrigger(key), _scheduler.getTriggerState(key));
+    }
+
+    public static TriggerEntry triggerEntry(Trigger trigger, Trigger.TriggerState state) {
+        TriggerEntry.TriggerEntryBuilder builder = TriggerEntry.builder()
                 .key(keyEntry(trigger.getKey()))
                 .job(keyEntry(trigger.getJobKey()))
                 .jobDataMap(jobDataMap(trigger.getJobDataMap()))
@@ -234,29 +275,57 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
                 .previousFireTime(toInstant(trigger.getPreviousFireTime()))
                 .finalFireTime(toInstant(trigger.getFinalFireTime()))
                 .misfireInstruction(trigger.getMisfireInstruction())
+                .state(state == null ? null : state.name());
+        if (trigger instanceof CronTrigger) {
+            CronTrigger cron = (CronTrigger) trigger;
+            builder.scheduleType("CRON")
+                    .cronExpression(cron.getCronExpression())
+                    .timeZone(cron.getTimeZone() == null ? null : cron.getTimeZone().getID());
+        } else if (trigger instanceof SimpleTrigger) {
+            SimpleTrigger simple = (SimpleTrigger) trigger;
+            builder.scheduleType("SIMPLE")
+                    .repeatInterval(simple.getRepeatInterval())
+                    .repeatCount(simple.getRepeatCount())
+                    .timesTriggered(simple.getTimesTriggered());
+        } else if (trigger instanceof CalendarIntervalTrigger) {
+            CalendarIntervalTrigger calendar = (CalendarIntervalTrigger) trigger;
+            builder.scheduleType("CALENDAR")
+                    .repeatIntervalValue(calendar.getRepeatInterval())
+                    .repeatIntervalUnit(calendar.getRepeatIntervalUnit().name())
+                    .timesTriggered(calendar.getTimesTriggered())
+                    .timeZone(calendar.getTimeZone() == null ? null : calendar.getTimeZone().getID());
+        } else {
+            builder.scheduleType("OTHER");
+        }
+        return builder.build();
+    }
+
+    /** A running job, for the API. */
+    static JobExecution jobExecution(JobExecutionContext job) {
+        return JobExecution.builder()
+                .trigger(job.getTrigger() == null ? null : triggerEntry(job.getTrigger(), null))
+                .recovering(job.isRecovering())
+                .recoveringTriggerKey(job.isRecovering() ? keyEntry(job.getRecoveringTriggerKey()) : null)
+                .refireCount(job.getRefireCount())
+                .mergedJobDataMap(jobDataMap(job.getMergedJobDataMap()))
+                .jobDetail(jobEntry(job.getJobDetail()))
+                .jobInstance(String.valueOf(job.getJobInstance()))
+                .fireTime(toInstant(job.getFireTime()))
+                .scheduledFireTime(toInstant(job.getScheduledFireTime()))
+                .previousFireTime(toInstant(job.getPreviousFireTime()))
+                .nextFireTime(toInstant(job.getNextFireTime()))
+                .fireInstanceId(job.getFireInstanceId())
+                .result(job.getResult() == null ? null : String.valueOf(job.getResult()))
+                .jobRunTime(job.getJobRunTime() >= 0
+                        ? Duration.ofMillis(job.getJobRunTime())
+                        : Duration.between(job.getFireTime().toInstant(), Instant.now()))
                 .build();
     }
 
     @Override
     public List<JobExecution> getCurrentlyExecutingJobs() throws SchedulerException {
         return _scheduler.getCurrentlyExecutingJobs().stream()
-                .map(job -> JobExecution.builder()
-                        .recovering(job.isRecovering())
-                        .recoveringTriggerKey(job.isRecovering() ? keyEntry(job.getRecoveringTriggerKey()) : null)
-                        .refireCount(job.getRefireCount())
-                        .mergedJobDataMap(jobDataMap(job.getMergedJobDataMap()))
-                        .jobDetail(jobEntry(job.getJobDetail()))
-                        .jobInstance(String.valueOf(job.getJobInstance()))
-                        .fireTime(toInstant(job.getFireTime()))
-                        .scheduledFireTime(toInstant(job.getScheduledFireTime()))
-                        .previousFireTime(toInstant(job.getPreviousFireTime()))
-                        .nextFireTime(toInstant(job.getNextFireTime()))
-                        .fireInstanceId(job.getFireInstanceId())
-                        .result(job.getResult() == null ? null : String.valueOf(job.getResult()))
-                        .jobRunTime(job.getJobRunTime() >= 0
-                                ? Duration.ofMillis(job.getJobRunTime())
-                                : Duration.between(job.getFireTime().toInstant(), Instant.now()))
-                        .build())
+                .map(ScheduleManager::jobExecution)
                 .collect(Collectors.toList());
     }
 
@@ -283,6 +352,32 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     @Override
+    public void resumeJobs(Set<KeyEntry> jobKeys) throws SchedulerException {
+        for (KeyEntry jobKey : jobKeys) {
+            _scheduler.resumeJob(jobKey(jobKey));
+        }
+    }
+
+    @Override
+    public void pauseTriggers(Set<KeyEntry> triggerKeys) throws SchedulerException {
+        for (KeyEntry triggerKey : triggerKeys) {
+            _scheduler.pauseTrigger(triggerKey(triggerKey));
+        }
+    }
+
+    @Override
+    public void resumeTriggers(Set<KeyEntry> triggerKeys) throws SchedulerException {
+        for (KeyEntry triggerKey : triggerKeys) {
+            _scheduler.resumeTrigger(triggerKey(triggerKey));
+        }
+    }
+
+    @Override
+    public boolean unscheduleJobs(Set<KeyEntry> triggerKeys) throws SchedulerException {
+        return _scheduler.unscheduleJobs(triggerKeys.stream().map(Utils::triggerKey).collect(Collectors.toList()));
+    }
+
+    @Override
     public void resetTriggerFromErrorState(KeyEntry triggerKey) throws SchedulerException {
         _scheduler.resetTriggerFromErrorState(triggerKey(triggerKey));
     }
@@ -301,12 +396,21 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         return toInstant(_scheduler.scheduleJob(trigger));
     }
 
+    @Override
+    public List<HistoryEntry> getHistory(int limit) throws SQLException {
+        try (Connection conn = org.quartz.utils.DBConnectionManager.getInstance().getConnection("myDS")) {
+            return PersistentTriggerHistoryPlugin.readHistory(conn, limit);
+        }
+    }
+
     public void start(ConfigData config, Stack<ShutdownAction> shutdownActions) throws SchedulerException {
         Utils.set(_scheduler, ScriptManagerMBean.KEY, scriptManagerName);
         Utils.set(_scheduler, ScheduleManagerMBean.KEY, scheduleManagerName);
         Utils.set(_scheduler, StreamerMBean.KEY, streamerName);
+        Utils.set(_scheduler, StateStoreMBean.KEY, stateStoreName);
         Utils.set(_scheduler, ChatManagerMBean.KEY, chatManagerName);
         Utils.set(_scheduler, Config.KEY, config);
+        SchedulerEvents.GLOBAL.attach(_scheduler);
         shutdownActions.add(_scheduler::shutdown);
         _scheduler.start();
         triggerIfExists("start");

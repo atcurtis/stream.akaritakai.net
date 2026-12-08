@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded}
+  from '../../main/javascript/dashboard/scheduling/schedule.js';
+
+const base = {
+  name: 'lineup', group: '', job: {name: 'SetVariables', group: 'DEFAULT'}, description: '',
+  when: 'once', date: '2026-12-10', time: '17:00', days: [], cron: '',
+  timeZone: 'America/Los_Angeles', data: [{key: 'slot1.title', value: 'Kuma EP 7'}],
+};
+
+test('onceUsesZoneForStartAt', () => {
+  assert.equal(zonedToEpochMs('2026-12-10', '17:00', 'America/Los_Angeles'), Date.UTC(2026, 11, 11, 1, 0));
+});
+
+test('onceAcrossDst', () => {
+  assert.equal(zonedToEpochMs('2026-07-09', '17:00', 'America/Los_Angeles'), Date.UTC(2026, 6, 10, 0, 0));
+});
+
+const NOW = Date.UTC(2026, 11, 8, 12, 0);
+
+test('onceInThePastIsRejected', () => {
+  // 2026-12-10 17:00 PT is 2026-12-11 01:00 UTC; one minute later it has passed.
+  assert.throws(() => toCreateTriggerRequest(base, Date.UTC(2026, 11, 11, 1, 1)), /in the past/);
+});
+
+test('onceBuildsSimpleTriggerAtZonedTime', () => {
+  const req = toCreateTriggerRequest(base, NOW);
+  assert.deepEqual(req.triggerKey, {name: 'lineup', group: 'DEFAULT'});
+  assert.deepEqual(req.jobKey, {name: 'SetVariables', group: 'DEFAULT'});
+  assert.equal(req.schedule.type, 'SIMPLE');
+  assert.equal(req.schedule.interval, undefined);
+  assert.equal(req.startAt, Date.UTC(2026, 11, 11, 1, 0));
+  assert.deepEqual(req.jobDataMap, {'slot1.title': 'Kuma EP 7'});
+  assert.equal(req.priority, 5);
+});
+
+test('dailyBecomesCron', () => {
+  const req = toCreateTriggerRequest({...base, when: 'daily', time: '09:30'});
+  assert.equal(req.schedule.type, 'CRON');
+  assert.equal(req.schedule.cronExpression, '0 30 9 * * ?');
+  assert.equal(req.schedule.timeZone, 'America/Los_Angeles');
+  assert.equal(req.startAt, undefined);
+});
+
+test('weeklyBecomesCronInZone', () => {
+  const req = toCreateTriggerRequest({...base, when: 'weekly', days: ['THU'], time: '17:00'});
+  assert.equal(req.schedule.cronExpression, '0 0 17 ? * THU');
+  assert.equal(req.schedule.timeZone, 'America/Los_Angeles');
+  const two = toCreateTriggerRequest({...base, when: 'weekly', days: ['THU', 'MON'], time: '17:05'});
+  assert.equal(two.schedule.cronExpression, '0 5 17 ? * MON,THU');
+});
+
+test('weeklyRequiresADay', () => {
+  assert.throws(() => toCreateTriggerRequest({...base, when: 'weekly', days: []}), /day/);
+});
+
+test('cronPassesThrough', () => {
+  const req = toCreateTriggerRequest({...base, when: 'cron', cron: '0 0 12 ? * SUN'});
+  assert.equal(req.schedule.cronExpression, '0 0 12 ? * SUN');
+});
+
+test('setVariablesGetsIgnoreMisfire', () => {
+  assert.equal(toCreateTriggerRequest(base, NOW).schedule.misfireInstruction, -1);
+  assert.equal(toCreateTriggerRequest({...base, when: 'weekly', days: ['THU']}).schedule.misfireInstruction, -1);
+  const other = toCreateTriggerRequest({...base, job: {name: 'ChatSend', group: 'DEFAULT'}}, NOW);
+  assert.equal(other.schedule.misfireInstruction, undefined);
+});
+
+test('emptyDataKeysDropped', () => {
+  const req = toCreateTriggerRequest({...base, data: [{key: '', value: 'x'}, {key: ' a ', value: '1'}]}, NOW);
+  assert.deepEqual(req.jobDataMap, {a: '1'});
+});
+
+test('describeScheduleCoversTypes', () => {
+  assert.equal(describeSchedule({scheduleType: 'CRON', cronExpression: '0 0 17 ? * THU', timeZone: 'America/Los_Angeles'}),
+    'cron 0 0 17 ? * THU (America/Los_Angeles)');
+  assert.match(describeSchedule({scheduleType: 'SIMPLE', repeatCount: 0, startTime: Date.UTC(2026, 11, 11, 1)}), /^once /);
+  assert.equal(describeSchedule({scheduleType: 'SIMPLE', repeatCount: -1, repeatInterval: 30000}), 'every 30s');
+  assert.equal(describeSchedule({scheduleType: 'CALENDAR', repeatIntervalValue: 2, repeatIntervalUnit: 'WEEK'}), 'every 2 week');
+});
+
+test('nearbyFindsWithin60s', () => {
+  const t0 = Date.UTC(2026, 11, 11, 1, 0);
+  const triggers = [
+    {key: {name: 'a', group: 'DEFAULT'}, nextFireTime: t0 + 59000},
+    {key: {name: 'b', group: 'DEFAULT'}, nextFireTime: t0 + 61000},
+    {key: {name: 'self', group: 'DEFAULT'}, nextFireTime: t0},
+    {key: {name: 'none', group: 'DEFAULT'}, nextFireTime: null},
+  ];
+  const found = nearbyTriggers(t0, triggers, {name: 'self', group: 'DEFAULT'});
+  assert.deepEqual(found.map(t => t.key.name), ['a']);
+});
+
+test('sameMinuteWarningOnlyInvolvingSetVariables', async () => {
+  const {sameMinuteWarning} = await import('../../main/javascript/dashboard/scheduling/schedule.js');
+  const t0 = Date.UTC(2026, 11, 11, 1, 0);
+  const triggers = [
+    {key: {name: 'post-lineup', group: 'DEFAULT'}, job: {name: 'ScriptJobX', group: 'DEFAULT'}, nextFireTime: t0 + 30000},
+    {key: {name: 'set-lineup', group: 'DEFAULT'}, job: {name: 'SetVariables', group: 'DEFAULT'}, nextFireTime: t0 + 120000},
+  ];
+  assert.match(sameMinuteWarning(t0, 'SetVariables', triggers, {name: 'new', group: 'DEFAULT'}), /post-lineup/);
+  assert.equal(sameMinuteWarning(t0, 'ChatSend', triggers, {name: 'new', group: 'DEFAULT'}), '');
+  assert.match(sameMinuteWarning(t0 + 100000, 'ChatSend', triggers, {name: 'new', group: 'DEFAULT'}), /set-lineup/);
+  assert.equal(sameMinuteWarning(null, 'SetVariables', triggers, {name: 'new', group: 'DEFAULT'}), '');
+});
+
+test('todayInUsesTheZonesDate', () => {
+  // 07:30 UTC on Dec 9 is still Dec 8 in Los Angeles and already Dec 9 in Tokyo.
+  const now = Date.UTC(2026, 11, 9, 7, 30);
+  assert.equal(todayIn('America/Los_Angeles', now), '2026-12-08');
+  assert.equal(todayIn('Asia/Tokyo', now), '2026-12-09');
+});
+
+test('keyIdIsUnambiguousForDottedKeys', () => {
+  assert.notEqual(keyId({group: 'A.B', name: 'C'}), keyId({group: 'A', name: 'B.C'}));
+  assert.equal(keyId({name: 'x'}), keyId({group: 'DEFAULT', name: 'x'}));
+});
+
+test('formatDurationScalesUnits', () => {
+  assert.equal(formatDuration(null), '');
+  assert.equal(formatDuration(undefined), '');
+  assert.equal(formatDuration(0), '0 ms');
+  assert.equal(formatDuration(42), '42 ms');
+  assert.equal(formatDuration(1500), '1.5 s');
+  assert.equal(formatDuration(59_940), '59.9 s');
+  assert.equal(formatDuration(125_000), '2m 05s');
+  assert.equal(formatDuration(3_725_000), '62m 05s');
+});
+
+test('formatDurationIsBlankForTheEmptyCellValue', () => {
+  // bootstrap-vue hands a cell slot '' when the row has no value.
+  assert.equal(formatDuration(''), '');
+  assert.equal(formatDuration('abc'), '');
+});
+
+test('formatLocalIsBlankWithoutATime', () => {
+  // bootstrap-vue hands a cell slot '' when the row has no value.
+  assert.equal(formatLocal(''), '');
+  assert.equal(formatLocal(null), '');
+  assert.equal(formatLocal(undefined), '');
+  assert.notEqual(formatLocal(Date.UTC(2026, 11, 8)), '');
+});
+
+const once = {key: {name: 'once', group: 'g'}, job: {name: 'ChatEnable', group: 'DEFAULT'},
+  state: 'COMPLETE', nextFireTime: null};
+const cron = {key: {name: 'nightly', group: 'g'}, job: {name: 'StreamPlay', group: 'DEFAULT'},
+  state: 'NORMAL', nextFireTime: 1_900_000_000_000};
+const jobs = [{key: {name: 'ChatEnable', group: 'DEFAULT'}, interruptible: true},
+  {key: {name: 'StreamPlay', group: 'DEFAULT'}, interruptible: true}];
+const runningOf = (...triggers) => triggers.map(t => ({trigger: {key: t.key}}));
+
+test('triggerRowsShowARunningOneShotTriggerAsRunningWithoutDelete', () => {
+  const [row] = triggerRows([once], runningOf(once), jobs);
+  assert.equal(row.state, 'RUNNING');
+  assert.equal(row.running, true);
+  assert.equal(row.canDelete, false);
+  assert.equal(row.canInterrupt, true);
+});
+
+test('triggerRowsKeepARunningRepeatingTriggersStateAndDelete', () => {
+  const [row] = triggerRows([cron], runningOf(cron), jobs);
+  assert.equal(row.state, 'NORMAL');
+  assert.equal(row.running, true);
+  assert.equal(row.canDelete, true);
+  assert.equal(row.canInterrupt, true);
+});
+
+test('triggerRowsLeaveIdleTriggersAlone', () => {
+  const [row] = triggerRows([once], [], jobs);
+  assert.equal(row.state, 'COMPLETE');
+  assert.equal(row.running, false);
+  assert.equal(row.canDelete, true);
+  assert.equal(row.canInterrupt, false);
+});
+
+test('triggerRowsOfferNoInterruptForAJobThatCannotBeInterrupted', () => {
+  const [row] = triggerRows([once], runningOf(once), [{key: {name: 'ChatEnable', group: 'DEFAULT'}, interruptible: false}]);
+  assert.equal(row.canInterrupt, false);
+});
+
+test('keepExpandedCarriesOpenDetailsAcrossARefresh', () => {
+  const before = [{id: 'a', _showDetails: true}, {id: 'b', _showDetails: false}, {id: 'gone', _showDetails: true}];
+  const after = keepExpanded(before, [{id: 'a'}, {id: 'b'}, {id: 'new'}]);
+  assert.deepEqual(after.map(r => [r.id, !!r._showDetails]), [['a', true], ['b', false], ['new', false]]);
+});

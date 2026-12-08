@@ -157,9 +157,8 @@ public class Main {
                 .metavar("PORT");
         argumentParser.addArgument("--sslPort")
                 .dest("sslPort")
-                .help("Service TCP port number")
+                .help("HTTPS port number (default: the config file's sslPort, else " + DEFAULT_SSL_PORT + ")")
                 .type(Integer.class)
-                .setDefault(8443)
                 .metavar("PORT");
         argumentParser.addArgument("--apiKey")
                 .dest("apiKey")
@@ -257,6 +256,27 @@ public class Main {
         }
     }
 
+    private static final int DEFAULT_SSL_PORT = 8443;
+
+    /** Fills options not given on the command line from the config file. */
+    static void applyConfigDefaults(Options opt) {
+        if (opt.config == null) {
+            opt.config = ConfigData.builder().build();
+        }
+        if (opt.apiKey == null) {
+            opt.apiKey = opt.config.getApiKey();
+        }
+        if (opt.port == null) {
+            opt.port = opt.config.getPort();
+        }
+        if (opt.sslPort == null) {
+            opt.sslPort = opt.config.getSslPort() != 0 ? opt.config.getSslPort() : DEFAULT_SSL_PORT;
+        }
+        if (opt.emojisFile == null && opt.config.getEmojisFile() != null) {
+            opt.emojisFile = new File(opt.config.getEmojisFile());
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         TouchTimer startTimer = new TouchTimer();
         Main main = new Main();
@@ -294,21 +314,7 @@ public class Main {
             });
         });
         try {
-            if (main.opt.config == null) {
-                main.opt.config = ConfigData.builder().build();
-            }
-            if (main.opt.apiKey == null) {
-                main.opt.apiKey = main.opt.config.getApiKey();
-            }
-            if (main.opt.port == null) {
-                main.opt.port = main.opt.config.getPort();
-            }
-            if (main.opt.sslPort == null) {
-                main.opt.port = main.opt.config.getSslPort();
-            }
-            if (main.opt.emojisFile == null && main.opt.config.getEmojisFile() != null) {
-                main.opt.emojisFile = new File(main.opt.config.getEmojisFile());
-            }
+            applyConfigDefaults(main.opt);
             main.select(startTimer, shutdown, shutdownActions);
         } catch (Exception ex) {
             shutdown.completeExceptionally(ex);
@@ -345,6 +351,9 @@ public class Main {
     private void main0(TouchTimer startTimer,
                       CompletableFuture<Void> shutdown, Stack<ShutdownAction> shutdownActions) throws Exception {
         final ConfigData config = opt.config;
+
+        startTimer.touch("BackupDatabase");
+        DatabaseBackup databaseBackup = DatabaseBackup.create(java.nio.file.Path.of(DB_FILE), java.time.Clock.systemDefaultZone());
 
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
@@ -597,6 +606,8 @@ public class Main {
                     }
                     startTimer.touch("Startup completed");
                     LOG.info("Trace {}", startTimer);
+                    vertx.executeBlocking(() -> databaseBackup.startupSucceeded())
+                            .onFailure(ex -> LOG.warn("Could not check the database backup", ex));
                     exitCode = 0;
                 })
                 .onFailure(shutdown::completeExceptionally);

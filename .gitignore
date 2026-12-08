@@ -84,3 +84,7 @@ media/
 .DS_Store
 /target/
 /tmp/
+
+# Startup backups of the SQLite database (DatabaseBackup)
+*.db.*.bak
+*.db-*.*.bak

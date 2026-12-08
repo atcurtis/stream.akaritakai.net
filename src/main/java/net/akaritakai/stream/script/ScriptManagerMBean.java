@@ -16,6 +16,7 @@ public interface ScriptManagerMBean {
 
     TaskEntry loadTask(String name, String group) throws SQLException;
     boolean saveTask(TaskEntry task) throws SQLException;
+    boolean deleteTask(String name, String group) throws SQLException;
 
     Set<String> getAllTaskGroups() throws SQLException;
     Set<String> getAllTaskNames(String group) throws SQLException;
