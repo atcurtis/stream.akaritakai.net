@@ -1,5 +1,15 @@
 <template>
   <b-form v-if="!needApiKey" @submit.stop.prevent="alwaysTrue"><div class="form-group">
+    <div class="d-flex mb-2 align-items-center">
+      <b-form-input v-model="group" placeholder="Group (DEFAULT)" class="mr-1" style="max-width: 12rem"/>
+      <b-form-input v-model="name" placeholder="Script name" class="mr-2" style="max-width: 16rem"/>
+      <b-button variant="primary" class="mr-1" @click="doSave">Save</b-button>
+      <b-form-select v-model="loadChoice" :options="scriptOptions" class="mr-1" style="max-width: 20rem"
+                     @change="doLoad"/>
+      <b-button variant="outline-secondary" class="mr-1" @click="refreshScripts">↻</b-button>
+      <b-button variant="outline-danger" class="mr-1" @click="doDelete" :disabled="!name">Delete</b-button>
+      <b-button variant="outline-secondary" @click="doNew">New</b-button>
+    </div>
     <VueCodeEditor
         v-model="content"
         @init="editorInit"
@@ -18,14 +28,7 @@
             showPrintMargin: false,
             showGutter: true,
         }"
-        :commands="[
-            {
-                name: 'save',
-                bindKey: { win: 'Ctrl-s', mac: 'Command-s' },
-                exec: null,
-                readOnly: true,
-            },
-        ]"
+        :commands="editorCommands"
     />
     <button type="submit" class="btn btn-primary" @click="doClearScript">Clear Script</button>
     <button type="submit" class="btn btn-primary" @click="doClearOutput">Clear Output</button>
@@ -38,8 +41,9 @@
 </template>
 
 <script>
-  import {mapGetters, mapState} from 'vuex';
+  import {mapState} from 'vuex';
   import axios from 'axios';
+  import {post, errorMessage} from './scheduling/api.js';
   import VueCodeEditor from 'vue2-code-editor';
   import LogViewer from '@femessage/log-viewer'
 
@@ -55,6 +59,18 @@
         content: '',
         output: 'Empty',
         count: 0,
+        group: 'DEFAULT',
+        name: '',
+        scripts: [],
+        loadChoice: null,
+        editorCommands: [
+          {
+            name: 'save',
+            bindKey: {win: 'Ctrl-s', mac: 'Command-s'},
+            exec: () => this.doSave(),
+            readOnly: true,
+          },
+        ],
       };
     },
     computed: {
@@ -62,6 +78,15 @@
       needApiKey() {
         return this.apiKey == null || this.apiKey.length === 0;
       },
+      scriptOptions() {
+        return [{value: null, text: 'Load a saved script…', disabled: true}]
+          .concat(this.scripts.map(s => ({value: s, text: `${s.group}.${s.name}`})));
+      },
+    },
+    mounted() {
+      if (!this.needApiKey) {
+        this.refreshScripts();
+      }
     },
     methods: {
       alwaysTrue() {
@@ -74,7 +99,8 @@
         axios.post('/quartz/execute', {
           key: this.apiKey,
           task: {
-            name: "no-name-" + ++this.count,
+            name: this.name.trim() || "no-name-" + ++this.count,
+            group: this.name.trim() ? (this.group.trim() || 'DEFAULT') : undefined,
             code: this.content,
           }
         }).then(response => {
@@ -108,6 +134,60 @@
           message: messageValue,
           success: successValue
         });
+      },
+      scriptKey() {
+        return {group: this.group.trim() || 'DEFAULT', name: this.name.trim()};
+      },
+      refreshScripts() {
+        return post(this.$store, '/script/list')
+          .then(data => { this.scripts = data.scripts || []; })
+          .catch(error => this.showResult(false, errorMessage(error)));
+      },
+      doSave() {
+        const key = this.scriptKey();
+        if (!key.name) {
+          this.showResult(false, 'Enter a script name before saving');
+          return;
+        }
+        return post(this.$store, '/script/save', {...key, code: this.content})
+          .then(() => this.showResult(true, `Saved script ${key.group}.${key.name}`))
+          .catch(error => this.showResult(false, errorMessage(error)))
+          .finally(() => this.refreshScripts());
+      },
+      doLoad(choice) {
+        if (!choice) {
+          return;
+        }
+        return post(this.$store, '/script/load', {group: choice.group, name: choice.name})
+          .then(task => {
+            this.group = task.group || 'DEFAULT';
+            this.name = task.name;
+            this.content = task.code || '';
+          })
+          .catch(error => this.showResult(false, errorMessage(error)))
+          .finally(() => { this.loadChoice = null; });
+      },
+      doDelete() {
+        const key = this.scriptKey();
+        this.$bvModal.msgBoxConfirm(`Delete saved script ${key.group}.${key.name}?`,
+          {okVariant: 'danger', okTitle: 'Delete'})
+          .then(confirmed => {
+            if (!confirmed) {
+              return;
+            }
+            return post(this.$store, '/script/delete', key)
+              .then(() => {
+                this.showResult(true, `Deleted script ${key.group}.${key.name}`);
+                this.doNew();
+              })
+              .catch(error => this.showResult(false, errorMessage(error)))
+              .finally(() => this.refreshScripts());
+          });
+      },
+      doNew() {
+        this.name = '';
+        this.group = 'DEFAULT';
+        this.content = '';
       },
       doClearScript() {
         this.content = '';
