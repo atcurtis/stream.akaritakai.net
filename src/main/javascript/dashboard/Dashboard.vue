@@ -33,22 +33,23 @@
             <emoji-tool v-on:showResult="showResult"/>
           </b-tab>
           <b-tab title="Scheduling">
-            <b-tabs>
+            <b-tabs v-model="schedulingTab">
               <b-tab title="Status">
                 <quartz-status/>
               </b-tab>
-              <b-tab title="Variables">
+              <b-tab title="Variables" lazy>
+                <quartz-variables v-on:showResult="showResult" v-on:scheduleChange="scheduleChange"/>
               </b-tab>
-              <b-tab title="Jobs">
+              <b-tab title="Jobs" lazy>
+                <quartz-jobs v-on:showResult="showResult"/>
               </b-tab>
-              <b-tab title="Triggers">
-              </b-tab>
-              <b-tab title="Calendars">
+              <b-tab title="Triggers" lazy>
+                <quartz-triggers ref="triggers" v-on:showResult="showResult"/>
               </b-tab>
             </b-tabs>
           </b-tab>
           <b-tab title="Script">
-            <scripting/>
+            <scripting v-on:showResult="showResult"/>
           </b-tab>
           <b-tab title="Server Log">
             <server-log v-on:showResult="showResult"/>
@@ -104,8 +105,23 @@
     /* webpackPrefetch: true */
     './QuartzStatus.vue');
 
+  const QuartzVariables = () => import(
+    /* webpackChunkName: "quartzVariables" */
+    /* webpackPrefetch: true */
+    './QuartzVariables.vue');
+
+  const QuartzJobs = () => import(
+    /* webpackChunkName: "quartzJobs" */
+    /* webpackPrefetch: true */
+    './QuartzJobs.vue');
+
+  const QuartzTriggers = () => import(
+    /* webpackChunkName: "quartzTriggers" */
+    /* webpackPrefetch: true */
+    './QuartzTriggers.vue');
+
   const Scripting = () => import(
-    /* webpackChunkName: "serverLog" */
+    /* webpackChunkName: "scripting" */
     /* webpackPrefetch: true */
     './Scripting.vue');
 
@@ -126,6 +142,9 @@
       ChatLog,
       EmojiTool,
       QuartzStatus,
+      QuartzVariables,
+      QuartzJobs,
+      QuartzTriggers,
       Scripting,
       ServerLog
     },
@@ -134,6 +153,7 @@
         form: {
           apiKey: ''
         },
+        schedulingTab: 0,
         result: {
           show: false,
           success: false,
@@ -195,6 +215,18 @@
       resetApiKey() {
         this.form.apiKey = this.apiKey; // populate the old value into the field
         this.$store.dispatch('apiKey/set', ''); // clear the api key
+      },
+      scheduleChange(name) {
+        // Switch to the Triggers sub-tab (it is lazy, so wait for it to mount), then open the form.
+        this.schedulingTab = 3;
+        const open = (attempts) => {
+          if (this.$refs.triggers) {
+            this.$refs.triggers.openForm({job: {name: 'SetVariables', group: 'DEFAULT'}, data: [{key: name, value: ''}]});
+          } else if (attempts > 0) {
+            setTimeout(() => open(attempts - 1), 100);
+          }
+        };
+        this.$nextTick(() => open(20));
       },
       showResult(result) {
         var result = {
