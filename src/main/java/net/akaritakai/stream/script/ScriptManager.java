@@ -45,14 +45,16 @@ public class ScriptManager implements ScriptManagerMBean {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
-    /** Run before each script to give it a standard console; see console.js. */
-    private static final String CONSOLE_JS = readResource("console.js");
+    /** Run before each script to give it the standard console and localStorage; see the files. */
+    private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"));
 
     /**
      * Only a template: each run gets a fresh engine from its factory, because a Rhino engine shares its
      * standard objects (Array, JSON, Math...) and its print output between everything it evaluates.
      */
     private final ScriptEngine _scriptEngine;
+    /** Backs scripts' localStorage; null means the state store MBean. */
+    private final Map<String, Object> _state;
 
     public ScriptManager(TouchTimer timer) {
         this(new ScriptEngineManager().getEngineByMimeType("application/javascript"));
@@ -68,7 +70,13 @@ public class ScriptManager implements ScriptManagerMBean {
     }
 
     public ScriptManager(ScriptEngine scriptEngine) {
+        this(scriptEngine, null);
+    }
+
+    /** For tests: state stands in for the state store behind scripts' localStorage. */
+    ScriptManager(ScriptEngine scriptEngine, Map<String, Object> state) {
         _scriptEngine = scriptEngine;
+        _state = state;
     }
 
     private static String readResource(String name) {
@@ -148,6 +156,8 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("log", log);
         scope.put("job", jobData);
         scope.put("console", new ScriptConsole(log, logSequence));
+        scope.put("localStorage", new ScriptStorage(
+                _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class), log));
 
         expose(scope, "chat", chatManagerName, ChatManagerMBean.class);
         expose(scope, "streamer", streamerName, StreamerMBean.class);
@@ -159,7 +169,9 @@ public class ScriptManager implements ScriptManagerMBean {
 
         try {
             resultBuilder.success(false);
-            engine.eval(CONSOLE_JS, context);
+            for (String prelude : PRELUDES) {
+                engine.eval(prelude, context);
+            }
             Object result = engine.eval(new StringReader(task.getCode()), context);
             resultBuilder.success(true);
 

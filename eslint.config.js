@@ -37,7 +37,8 @@ export default [
   },
 
   {
-    // Run by Rhino on the server alongside users' scripts: ES5, no browser, and console is ours to define.
+    // Run by Rhino on the server alongside users' scripts: ES5 syntax, no browser, console and localStorage
+    // are ours to define, and Rhino provides Proxy.
     name: 'app/rhino-scripts',
     files: ['src/main/resources/**/*.js'],
     languageOptions: {
@@ -45,6 +46,8 @@ export default [
       sourceType: 'script',
       globals: {
         console: 'writable',
+        localStorage: 'writable',
+        Proxy: 'readonly',
       },
     },
     rules: {

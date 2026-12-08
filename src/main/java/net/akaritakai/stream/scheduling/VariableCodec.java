@@ -72,6 +72,22 @@ public final class VariableCodec {
         return list;
     }
 
+    /**
+     * The value to store for text that replaces current: a number or boolean variable stays one when the
+     * text parses as that type; anything else is stored as the text.
+     */
+    public static Object keepType(Object current, String text) {
+        String type = current instanceof Boolean ? BOOLEAN : current instanceof Number ? NUMBER : null;
+        if (type == null) {
+            return text;
+        }
+        try {
+            return encode(type, text);
+        } catch (IllegalArgumentException e) {
+            return text;
+        }
+    }
+
     public static Object encode(String type, String text) {
         if (type == null) {
             throw new IllegalArgumentException("type cannot be null");
