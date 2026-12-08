@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.chat.ChatManagerMBean;
 import net.akaritakai.stream.chat.FortuneStoreMBean;
+import net.akaritakai.stream.config.ScriptFetchConfig;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.quartz.TaskEntry;
@@ -25,6 +26,7 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -46,7 +48,8 @@ public class ScriptManager implements ScriptManagerMBean {
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
     /** Run before each script to give it the standard console and localStorage; see the files. */
-    private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"));
+    private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"),
+            readResource("fetch.js"));
 
     /**
      * Only a template: each run gets a fresh engine from its factory, because a Rhino engine shares its
@@ -55,9 +58,14 @@ public class ScriptManager implements ScriptManagerMBean {
     private final ScriptEngine _scriptEngine;
     /** Backs scripts' localStorage; null means the state store MBean. */
     private final Map<String, Object> _state;
+    /** Sites scripts may fetch() from, and fetch's limits. */
+    private final ScriptFetchConfig _fetchConfig;
+    private final List<ScriptFetch.Site> _fetchSites;
+    private final HttpClient _httpClient;
 
-    public ScriptManager(TouchTimer timer) {
-        this(new ScriptEngineManager().getEngineByMimeType("application/javascript"));
+    public ScriptManager(TouchTimer timer, ScriptFetchConfig fetchConfig) {
+        this(new ScriptEngineManager().getEngineByMimeType("application/javascript"), null,
+                fetchConfig != null ? fetchConfig : ScriptFetchConfig.NONE);
         LOG.info("ScriptEngine: {}", _scriptEngine);
 
         Bindings bindings = _scriptEngine.getBindings(ScriptContext.ENGINE_SCOPE);
@@ -75,8 +83,15 @@ public class ScriptManager implements ScriptManagerMBean {
 
     /** For tests: state stands in for the state store behind scripts' localStorage. */
     ScriptManager(ScriptEngine scriptEngine, Map<String, Object> state) {
+        this(scriptEngine, state, ScriptFetchConfig.NONE);
+    }
+
+    ScriptManager(ScriptEngine scriptEngine, Map<String, Object> state, ScriptFetchConfig fetchConfig) {
         _scriptEngine = scriptEngine;
         _state = state;
+        _fetchConfig = Objects.requireNonNull(fetchConfig);
+        _fetchSites = ScriptFetch.parseAllowlist(fetchConfig.getAllowlist(), LOG);
+        _httpClient = ScriptFetch.newClient(fetchConfig);
     }
 
     private static String readResource(String name) {
@@ -156,6 +171,7 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("log", log);
         scope.put("job", jobData);
         scope.put("console", new ScriptConsole(log, logSequence));
+        scope.put("fetch", new ScriptFetch(_fetchConfig, _fetchSites, _httpClient, log));
         scope.put("localStorage", new ScriptStorage(
                 _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class), log));
 
