@@ -9,7 +9,10 @@ public final class GlobalNames {
 
     public static final String ROOT_LOGGER_NAME = ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME;
 
-    public static final String JDBC_URL = jdbcUrl("data.db");
+    /** The application database, relative to the working directory. */
+    public static final String DB_FILE = "data.db";
+
+    public static final String JDBC_URL = jdbcUrl(DB_FILE);
 
     /**
      * SQLite URL for the application database. Transactions start IMMEDIATE (taking the write lock up front)

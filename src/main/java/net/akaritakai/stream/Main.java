@@ -346,6 +346,9 @@ public class Main {
                       CompletableFuture<Void> shutdown, Stack<ShutdownAction> shutdownActions) throws Exception {
         final ConfigData config = opt.config;
 
+        startTimer.touch("BackupDatabase");
+        DatabaseBackup databaseBackup = DatabaseBackup.create(java.nio.file.Path.of(DB_FILE), java.time.Clock.systemDefaultZone());
+
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
         Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
@@ -597,6 +600,8 @@ public class Main {
                     }
                     startTimer.touch("Startup completed");
                     LOG.info("Trace {}", startTimer);
+                    vertx.executeBlocking(() -> databaseBackup.startupSucceeded())
+                            .onFailure(ex -> LOG.warn("Could not check the database backup", ex));
                     exitCode = 0;
                 })
                 .onFailure(shutdown::completeExceptionally);
