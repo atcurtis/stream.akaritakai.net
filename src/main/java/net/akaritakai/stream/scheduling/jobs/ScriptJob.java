@@ -3,6 +3,7 @@ package net.akaritakai.stream.scheduling.jobs;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.models.quartz.TaskEntry;
 import net.akaritakai.stream.models.quartz.TaskResult;
+import net.akaritakai.stream.models.telemetry.ExceptionEvent;
 import net.akaritakai.stream.scheduling.Utils;
 import net.akaritakai.stream.script.ScriptManagerMBean;
 import org.quartz.JobExecutionContext;
@@ -47,6 +48,20 @@ public class ScriptJob extends AbstractJob {
         }
     }
 
+    /** Fails the job when the script threw, with the first message in the error's cause chain. */
+    public static void checkResult(TaskResult result, JobKey script) throws JobExecutionException {
+        if (result.isSuccess()) {
+            return;
+        }
+        String message = null;
+        for (ExceptionEvent e = result.getException(); e != null && message == null; e = e.getCause()) {
+            if (e.getMessage() != null && !e.getMessage().isBlank()) {
+                message = e.getMessage();
+            }
+        }
+        throw new JobExecutionException("Script " + script + " failed" + (message == null ? "" : ": " + message));
+    }
+
     @Override
     protected void execute0(JobExecutionContext context) throws Exception {
         ScriptManagerMBean scriptManager = Utils.beanProxy(scriptManagerName, ScriptManagerMBean.class);
@@ -54,6 +69,7 @@ public class ScriptJob extends AbstractJob {
         TaskEntry task = loadScript(scriptManager, script);
 
         TaskResult result = scriptManager.executeTask(task, context.getMergedJobDataMap());
+        checkResult(result, script);
 
         if (result.getOutputClassName() != null) {
             Class<?> cls = Class.forName(result.getOutputClassName());

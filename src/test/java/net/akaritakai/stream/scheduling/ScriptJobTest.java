@@ -11,6 +11,7 @@ import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import net.akaritakai.stream.models.quartz.TaskResult;
 import net.akaritakai.stream.script.ScriptManagerMBean;
 import org.quartz.JobExecutionException;
 
@@ -45,5 +46,29 @@ public class ScriptJobTest {
         JobExecutionException e = assertThrows(JobExecutionException.class,
                 () -> ScriptJob.loadScript(noScripts, JobKey.jobKey("lineup", "shows")));
         assertEquals("No saved script shows.lineup", e.getMessage());
+    }
+
+    @Test
+    public void aScriptThatThrowsFailsTheJobWithItsMessage() throws Exception {
+        TaskResult failed = TaskResult.builder().name("lineup").group("shows").success(false)
+                .exception(net.akaritakai.stream.json.ExceptionConverter.INSTANCE.convert(
+                        new RuntimeException("wrapper", new IllegalStateException("greeting is not defined"))))
+                .build();
+        JobExecutionException e = assertThrows(JobExecutionException.class,
+                () -> ScriptJob.checkResult(failed, JobKey.jobKey("lineup", "shows")));
+        assertEquals("Script shows.lineup failed: wrapper", e.getMessage());
+    }
+
+    @Test
+    public void aScriptFailureWithoutAMessageStillFailsTheJob() {
+        TaskResult failed = TaskResult.builder().name("lineup").group("shows").success(false).build();
+        JobExecutionException e = assertThrows(JobExecutionException.class,
+                () -> ScriptJob.checkResult(failed, JobKey.jobKey("lineup", "shows")));
+        assertEquals("Script shows.lineup failed", e.getMessage());
+    }
+
+    @Test
+    public void aScriptThatSucceedsPasses() throws Exception {
+        ScriptJob.checkResult(TaskResult.builder().success(true).build(), JobKey.jobKey("lineup", "shows"));
     }
 }
