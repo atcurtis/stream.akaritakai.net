@@ -12,6 +12,7 @@ import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.handler.RouterHelper;
 import net.akaritakai.stream.handler.quartz.*;
 import net.akaritakai.stream.handler.script.*;
+import net.akaritakai.stream.handler.state.*;
 import net.akaritakai.stream.models.quartz.JobEntry;
 import net.akaritakai.stream.models.quartz.JobExecution;
 import net.akaritakai.stream.models.quartz.KeyEntry;
@@ -125,6 +126,10 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/triggers", new TriggersHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/reset", new ResetTriggerHandler(vertx, auth));
+
+        router.registerPostApiHandler("/state/list", new StateListHandler(vertx, auth));
+        router.registerPostApiHandler("/state/set", new StateSetHandler(vertx, auth));
+        router.registerPostApiHandler("/state/delete", new StateDeleteHandler(vertx, auth));
 
         router.registerPostApiHandler("/script/list", new ScriptListHandler(vertx, auth));
         router.registerPostApiHandler("/script/load", new ScriptLoadHandler(vertx, auth));
