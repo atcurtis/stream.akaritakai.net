@@ -32,6 +32,18 @@ public class SetVariablesJobTest {
     }
 
     @Test
+    public void applyKeepsTheExistingTypeWhenTheTextFits() {
+        Map<String, Object> state = new java.util.HashMap<>(Map.of(
+                "count", 5L, "live", Boolean.TRUE, "ratio", 1.5d, "title", "old"));
+        SetVariablesJob.apply(state, Map.of("count", "6", "live", "false", "ratio", "n/a", "title", "7", "fresh", "8"));
+        assertEquals(6L, state.get("count"));
+        assertEquals(Boolean.FALSE, state.get("live"));
+        assertEquals("n/a", state.get("ratio"));
+        assertEquals("7", state.get("title"));
+        assertEquals("8", state.get("fresh"));
+    }
+
+    @Test
     public void missedChangesApplyInScheduledOrder() throws Exception {
         InMemoryState testState = new InMemoryState();
         ObjectName name = new ObjectName("net.akaritakai.stream.test:type=StateStore,id=missedChanges");

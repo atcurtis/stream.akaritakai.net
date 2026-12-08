@@ -2,6 +2,7 @@ package net.akaritakai.stream.scheduling.jobs;
 
 import net.akaritakai.stream.scheduling.StateStoreMBean;
 import net.akaritakai.stream.scheduling.Utils;
+import net.akaritakai.stream.scheduling.VariableCodec;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 
@@ -12,6 +13,8 @@ import static net.akaritakai.stream.config.GlobalNames.stateStoreName;
 
 /**
  * Copies its job data into the variable store. A value of {@value #DELETE} removes the variable.
+ * A number or boolean variable keeps its type when the new text is a valid value of that type;
+ * otherwise the value is stored as a string.
  * Runs one at a time, so changes that were missed while the server was down are applied in order.
  */
 @DisallowConcurrentExecution
@@ -23,9 +26,22 @@ public class SetVariablesJob extends AbstractJob {
             if (DELETE.equals(value)) {
                 state.remove(name);
             } else {
-                state.put(name, String.valueOf(value));
+                state.put(name, keepType(state.get(name), String.valueOf(value)));
             }
         });
+    }
+
+    private static Object keepType(Object current, String text) {
+        String type = current instanceof Boolean ? VariableCodec.BOOLEAN
+                : current instanceof Number ? VariableCodec.NUMBER : null;
+        if (type == null) {
+            return text;
+        }
+        try {
+            return VariableCodec.encode(type, text);
+        } catch (IllegalArgumentException e) {
+            return text;
+        }
     }
 
     @Override

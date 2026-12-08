@@ -13,10 +13,7 @@ import net.akaritakai.stream.scheduling.VariableCodec;
 import net.akaritakai.stream.models.quartz.VariableEntry;
 import net.akaritakai.stream.models.quartz.request.StateListRequest;
 import net.akaritakai.stream.models.quartz.response.StateListResponse;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 public class StateListHandler extends AbstractBlockingHandler<StateListRequest> {
 
@@ -33,11 +30,7 @@ public class StateListHandler extends AbstractBlockingHandler<StateListRequest> 
     protected void handleAuthorized(HttpServerRequest httpRequest, StateListRequest request, HttpServerResponse response) {
         executeBlocking(() -> {
             StateStoreMBean state = Utils.beanProxy(stateStoreName, StateStoreMBean.class);
-            List<VariableEntry> list = new ArrayList<>();
-            for (Map.Entry<String, Object> entry : state.entrySet()) {
-                list.add(VariableCodec.describe(entry.getKey(), entry.getValue()));
-            }
-            list.sort(Comparator.comparing(VariableEntry::getName));
+            List<VariableEntry> list = VariableCodec.describeAll(state.entrySet());
             return writeValue(StateListResponse.builder().variables(list).build());
         })
                 .onSuccess(result -> handleSuccess(result, "application/json", response))

@@ -23,3 +23,16 @@ test('validateVariableAcceptsEachType', () => {
   assert.equal(validateVariable('json', '{"a":[1]}').ok, true);
   assert.equal(validateVariable('other', 'x').ok, false);
 });
+
+test('validateVariableRejectsJsonThatIsNotAnObjectOrArray', () => {
+  for (const bad of ['42', '"text"', 'null', '']) {
+    assert.equal(validateVariable('json', bad).ok, false, bad);
+  }
+});
+
+test('validateVariableRejectsIntegerBeyondLongRange', () => {
+  assert.equal(validateVariable('number', '12345678901234567890').ok, false);
+  assert.equal(validateVariable('number', '9223372036854775807').ok, true);
+  assert.equal(validateVariable('number', '-9223372036854775808').ok, true);
+  assert.equal(validateVariable('number', '1e20').ok, true);
+});

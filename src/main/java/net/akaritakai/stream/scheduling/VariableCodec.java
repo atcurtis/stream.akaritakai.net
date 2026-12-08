@@ -1,11 +1,16 @@
 package net.akaritakai.stream.scheduling;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.models.quartz.VariableEntry;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Maps variable-store values to and from the typed text the dashboard edits:
@@ -18,7 +23,8 @@ public final class VariableCodec {
     public static final String JSON = "json";
     public static final String OTHER = "other";
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private VariableCodec() {
     }
@@ -43,6 +49,29 @@ public final class VariableCodec {
         return builder.type(OTHER).value(String.valueOf(value)).editable(false).build();
     }
 
+    /**
+     * Describes every entry, sorted by name. A value that can't be read (e.g. its class changed since it
+     * was stored) is listed read-only with the error, so one bad entry doesn't hide the rest; it can
+     * still be deleted.
+     */
+    public static List<VariableEntry> describeAll(Iterable<Map.Entry<String, Object>> entries) {
+        List<VariableEntry> list = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : entries) {
+            Object value;
+            try {
+                value = entry.getValue();
+            } catch (RuntimeException e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                list.add(VariableEntry.builder().name(entry.getKey()).type(OTHER).editable(false)
+                        .value("Unreadable: " + cause).build());
+                continue;
+            }
+            list.add(describe(entry.getKey(), value));
+        }
+        list.sort(Comparator.comparing(VariableEntry::getName));
+        return list;
+    }
+
     public static Object encode(String type, String text) {
         if (type == null) {
             throw new IllegalArgumentException("type cannot be null");
@@ -64,10 +93,14 @@ public final class VariableCodec {
                 }
                 throw new IllegalArgumentException("Not a boolean (true/false): " + text);
             case JSON:
+                JsonNode node;
                 try {
-                    MAPPER.readTree(text);
+                    node = MAPPER.readTree(text);
                 } catch (JsonProcessingException e) {
                     throw new IllegalArgumentException("Not valid JSON: " + e.getOriginalMessage(), e);
+                }
+                if (node == null || !node.isContainerNode()) {
+                    throw new IllegalArgumentException("JSON value must be an object or array: " + text);
                 }
                 return text;
             default:
@@ -85,6 +118,9 @@ public final class VariableCodec {
         try {
             return Long.parseLong(text);
         } catch (NumberFormatException notLong) {
+            if (text.matches("-?\\d+")) {
+                throw new IllegalArgumentException("Whole number out of range: " + text);
+            }
             try {
                 double d = Double.parseDouble(text);
                 if (Double.isNaN(d) || Double.isInfinite(d)) {

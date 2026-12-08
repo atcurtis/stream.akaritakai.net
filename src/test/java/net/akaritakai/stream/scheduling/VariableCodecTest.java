@@ -95,4 +95,38 @@ public class VariableCodecTest {
         samples.forEach((type, text) ->
                 assertEquals(type, VariableCodec.describe("n", VariableCodec.encode(type, text)).getType()));
     }
+
+    @Test
+    public void encodeRejectsJsonWithTrailingContentOrNoValue() {
+        for (String bad : new String[] {"[1] junk", "{\"a\":1}}", "", "   ", "42", "\"text\""}) {
+            assertThrows(bad, IllegalArgumentException.class, () -> VariableCodec.encode("json", bad));
+        }
+        assertEquals(" [1, 2] ", VariableCodec.encode("json", " [1, 2] "));
+    }
+
+    @Test
+    public void encodeRejectsIntegerBeyondLongRange() {
+        assertThrows(IllegalArgumentException.class, () -> VariableCodec.encode("number", "12345678901234567890"));
+        assertEquals(Long.MAX_VALUE, VariableCodec.encode("number", String.valueOf(Long.MAX_VALUE)));
+        assertEquals(1.0e20d, VariableCodec.encode("number", "1e20"));
+    }
+
+    @Test
+    public void describeAllShowsUnreadableValueAsReadOnly() {
+        Map.Entry<String, Object> broken = new java.util.AbstractMap.SimpleEntry<>("broken", null) {
+            @Override
+            public Object getValue() {
+                throw new RuntimeException(new java.io.InvalidClassException("Old", "serialVersionUID changed"));
+            }
+        };
+        java.util.List<VariableEntry> list = VariableCodec.describeAll(java.util.List.of(
+                Map.entry("b.ok", (Object) "fine"), broken));
+        assertEquals(2, list.size());
+        assertEquals("b.ok", list.get(0).getName());
+        VariableEntry bad = list.get(1);
+        assertEquals("broken", bad.getName());
+        assertEquals("other", bad.getType());
+        assertFalse(bad.isEditable());
+        assertTrue(bad.getValue(), bad.getValue().contains("serialVersionUID changed"));
+    }
 }
