@@ -72,7 +72,7 @@
 
 <script>
   import Vue from 'vue';
-  import {mapGetters, mapState} from 'vuex';
+  import {mapState} from 'vuex';
   import {BootstrapVue, AlertPlugin} from 'bootstrap-vue';
 
   const StreamControl = () => import(
@@ -134,7 +134,7 @@
   Vue.use(AlertPlugin);
 
   export default {
-    name: 'Dashboard',
+    name: 'stream-dashboard',
     components: {
       StreamControl,
       StreamStatus,
@@ -229,13 +229,13 @@
         this.$nextTick(() => open(20));
       },
       showResult(result) {
-        var result = {
+        const alert = {
           message: result.message,
           success: result.success,
           show: true
         }
-        this.result = result;
-        setTimeout(function() { result.show = false }, 10000)
+        this.result = alert;
+        setTimeout(function() { alert.show = false }, 10000)
       }
     }
   };
