@@ -16,7 +16,7 @@
         <b-badge v-if="data.item.running" variant="info">running</b-badge>
       </template>
       <template #cell(actions)="data">
-        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run now</b-button>
+        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run</b-button>
         <b-button size="sm" variant="outline-secondary" class="mr-1"
                   @click="act('/quartz/job/pause', data.item, 'Paused')">Pause</b-button>
         <b-button size="sm" variant="outline-success" class="mr-1"
@@ -34,7 +34,7 @@
         <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
         <b-button variant="outline-danger" @click="runData.splice(index, 1)">✕</b-button>
       </div>
-      <b-button size="sm" variant="outline-secondary" @click="runData.push({key: '', value: ''})">Add row</b-button>
+      <b-button size="sm" variant="outline-secondary" @click="runData.push({key: '', value: ''})">Add</b-button>
     </b-modal>
 
     <b-modal ref="scriptJob" title="New script job" ok-title="Create" @ok="createScriptJob">
@@ -61,7 +61,7 @@
           <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
           <b-button variant="outline-danger" @click="advanced.data.splice(index, 1)">✕</b-button>
         </div>
-        <b-button size="sm" variant="outline-secondary" @click="advanced.data.push({key: '', value: ''})">Add row</b-button>
+        <b-button size="sm" variant="outline-secondary" @click="advanced.data.push({key: '', value: ''})">Add</b-button>
       </b-form-group>
     </b-modal>
   </div>

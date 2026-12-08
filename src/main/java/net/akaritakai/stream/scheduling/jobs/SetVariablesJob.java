@@ -19,6 +19,11 @@ import static net.akaritakai.stream.config.GlobalNames.stateStoreName;
  */
 @DisallowConcurrentExecution
 public class SetVariablesJob extends AbstractJob {
+    /** What the job does and the job data it reads; shown on the dashboard. */
+    public static final String DESCRIPTION = "Sets variables: each job data key is a variable name and its value the new value."
+            + " The value __delete__ removes the variable instead. A number or boolean variable keeps"
+            + " its type when the new value fits it.";
+
     public static final String DELETE = "__delete__";
 
     public static void apply(Map<String, Object> state, Map<String, ?> data) {

@@ -16,6 +16,12 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 
 public class StreamPlayJob extends AbstractStreamJob implements InterruptableJob, NotificationListener {
+    /** What the job does and the job data it reads; shown on the dashboard. */
+    public static final String DESCRIPTION = "Plays a media item and runs until the stream moves off it, then stops the stream if it is"
+            + " still on that item. Parameters: streamName (required), the media name; seekTime, milliseconds"
+            + " into the media to start from; delay, milliseconds to wait before playing; startAt, when to"
+            + " start, in epoch milliseconds (the delay is added to it). Interrupting the job stops waiting.";
+
 
     private CountDownLatch countDownLatch;
 

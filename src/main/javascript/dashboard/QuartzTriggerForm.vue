@@ -56,7 +56,7 @@
         <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
         <b-button variant="outline-danger" @click="form.data.splice(index, 1)">✕</b-button>
       </div>
-      <b-button size="sm" variant="outline-secondary" @click="form.data.push({key: '', value: ''})">Add row</b-button>
+      <b-button size="sm" variant="outline-secondary" @click="form.data.push({key: '', value: ''})">Add</b-button>
     </b-form-group>
 
     <b-form-group label="Description" label-for="trigger-description">

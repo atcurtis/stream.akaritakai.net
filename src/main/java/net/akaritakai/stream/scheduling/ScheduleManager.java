@@ -87,32 +87,37 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public void setup() throws SchedulerException {
-        Scheduler scheduler = scheduler();
+        installJobs(scheduler());
+    }
 
-        if (!scheduler.checkExists(JobKey.jobKey("ChatEnable"))) {
-            scheduler.addJob(JobBuilder.newJob(ChatEnableJob.class).withIdentity("ChatEnable").storeDurably().build(), false);
+    /**
+     * Adds the built-in jobs, and brings the description of any that already exist up to date,
+     * keeping their job data and triggers.
+     */
+    static synchronized void installJobs(Scheduler scheduler) throws SchedulerException {
+        installJob(scheduler, "ChatEnable", ChatEnableJob.class, ChatEnableJob.DESCRIPTION);
+        installJob(scheduler, "ChatDisable", ChatDisableJob.class, ChatDisableJob.DESCRIPTION);
+        installJob(scheduler, "ChatSend", ChatSendJob.class, ChatSendJob.DESCRIPTION);
+        installJob(scheduler, "StreamPlay", StreamPlayJob.class, StreamPlayJob.DESCRIPTION);
+        installJob(scheduler, "SetVariables", SetVariablesJob.class, SetVariablesJob.DESCRIPTION);
+        installJob(scheduler, "StreamStop", StreamStopJob.class, StreamStopJob.DESCRIPTION);
+    }
+
+    private static void installJob(Scheduler scheduler, String name, Class<? extends Job> jobClass, String description)
+            throws SchedulerException {
+        JobDetail existing = scheduler.getJobDetail(JobKey.jobKey(name));
+        if (existing == null) {
+            try {
+                scheduler.addJob(JobBuilder.newJob(jobClass).withIdentity(name).withDescription(description)
+                        .storeDurably().build(), false);
+                return;
+            } catch (ObjectAlreadyExistsException e) {
+                existing = scheduler.getJobDetail(JobKey.jobKey(name)); // added meanwhile; update it instead
+            }
         }
-
-        if (!scheduler.checkExists(JobKey.jobKey("ChatDisable"))) {
-            scheduler.addJob(JobBuilder.newJob(ChatDisableJob.class).withIdentity("ChatDisable").storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("ChatSend"))) {
-            scheduler.addJob(JobBuilder.newJob(ChatSendJob.class).withIdentity("ChatSend").storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("StreamPlay"))) {
-            scheduler.addJob(JobBuilder.newJob(StreamPlayJob.class).withIdentity("StreamPlay").storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("SetVariables"))) {
-            scheduler.addJob(JobBuilder.newJob(SetVariablesJob.class).withIdentity("SetVariables")
-                    .withDescription("Copies its job data into the variable store; __delete__ removes a variable")
-                    .storeDurably().build(), false);
-        }
-
-        if (!scheduler.checkExists(JobKey.jobKey("StreamStop"))) {
-            scheduler.addJob(JobBuilder.newJob(StreamStopJob.class).withIdentity("StreamStop").storeDurably().build(), false);
+        if (!description.equals(existing.getDescription())) {
+            // Replacing a job keeps its triggers.
+            scheduler.addJob(existing.getJobBuilder().withDescription(description).build(), true);
         }
     }
 
