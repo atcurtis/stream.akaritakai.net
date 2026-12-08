@@ -189,3 +189,9 @@ export function triggerRows(triggers, executions, jobs) {
     };
   });
 }
+
+/** Refreshed table rows, with the details still open on the rows (matched by id) that had them open. */
+export function keepExpanded(oldRows, newRows) {
+  const open = new Set(oldRows.filter(row => row._showDetails).map(row => row.id));
+  return newRows.map(row => (open.has(row.id) ? {...row, _showDetails: true} : row));
+}

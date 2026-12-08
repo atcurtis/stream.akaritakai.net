@@ -1,7 +1,7 @@
 <template>
   <div class="text-left">
     <div class="d-flex mb-2">
-      <b-button variant="outline-secondary" class="mr-2" @click="refresh">Refresh</b-button>
+      <b-button variant="outline-secondary" class="mr-2" @click="refresh()">Refresh</b-button>
       <b-button variant="primary" @click="openForm()">New trigger</b-button>
     </div>
     <b-table small striped hover head-variant="light" :fields="fields" :items="triggers" :busy="loading"
@@ -42,16 +42,19 @@
     </b-table>
 
     <quartz-trigger-form ref="form" :jobs="jobs" :triggers="triggers"
-                         v-on:created="refresh" v-on:showResult="r => $emit('showResult', r)"/>
+                         v-on:created="refresh()" v-on:showResult="r => $emit('showResult', r)"/>
     <quartz-history ref="history" v-on:showResult="r => $emit('showResult', r)"/>
   </div>
 </template>
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {describeSchedule, formatLocal, triggerRows} from './scheduling/schedule.js';
+  import {describeSchedule, formatLocal, triggerRows, keepExpanded} from './scheduling/schedule.js';
   import QuartzTriggerForm from './QuartzTriggerForm.vue';
   import QuartzHistory from './QuartzHistory.vue';
+
+  /** How often the table refreshes itself while it is open. */
+  const POLL_MS = 5000;
 
   export default {
     name: 'quartz-triggers',
@@ -61,6 +64,7 @@
         triggers: [],
         jobs: [],
         loading: false,
+        pollTimer: null,
         fields: [
           {key: 'trigger'},
           {key: 'job'},
@@ -72,7 +76,11 @@
       };
     },
     mounted() {
-      this.refresh();
+      this.refresh().finally(() => this.schedulePoll());
+    },
+    beforeDestroy() {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
     },
     methods: {
       describeSchedule,
@@ -87,21 +95,39 @@
       showResult(success, message) {
         this.$emit('showResult', {success, message});
       },
-      refresh() {
-        this.loading = true;
+      /** Refreshes again after POLL_MS, then keeps going until the tab closes. Skipped while the page is hidden. */
+      schedulePoll() {
+        clearTimeout(this.pollTimer);
+        this.pollTimer = setTimeout(() => {
+          const poll = document.hidden ? Promise.resolve() : this.refresh({quiet: true});
+          poll.finally(() => {
+            if (this.pollTimer !== null) {
+              this.schedulePoll();
+            }
+          });
+        }, POLL_MS);
+      },
+      /** quiet: a background refresh, which neither shows the busy state nor reports errors. */
+      refresh({quiet = false} = {}) {
+        this.loading = !quiet;
         return Promise.all([post(this.$store, '/quartz/triggers'), post(this.$store, '/quartz/jobs'),
           post(this.$store, '/quartz/current')])
           .then(([triggerData, jobData, current]) => {
-            this.triggers = triggerRows(triggerData.triggers || [], current.jobs, jobData.jobs)
+            const rows = triggerRows(triggerData.triggers || [], current.jobs, jobData.jobs)
               .map(t => ({...t, id: this.keyText(t.key)}))
               .sort((a, b) => (a.nextFireTime || Infinity) - (b.nextFireTime || Infinity));
+            this.triggers = keepExpanded(this.triggers, rows);
             this.jobs = (jobData.jobs || []).sort((a, b) => this.keyText(a.key).localeCompare(this.keyText(b.key)));
           })
-          .catch(error => this.showResult(false, errorMessage(error)))
+          .catch(error => {
+            if (!quiet) {
+              this.showResult(false, errorMessage(error));
+            }
+          })
           .finally(() => {
             this.loading = false;
             if (this.$refs.history) {
-              this.$refs.history.refresh();
+              this.$refs.history.refresh({quiet});
             }
           });
       },

@@ -2,7 +2,7 @@
   <div class="text-left mt-4">
     <div class="d-flex align-items-center mb-2">
       <h5 class="mb-0 mr-3">Recent firings</h5>
-      <b-button size="sm" variant="outline-secondary" @click="refresh">Refresh</b-button>
+      <b-button size="sm" variant="outline-secondary" @click="refresh()">Refresh</b-button>
     </div>
     <b-table small striped head-variant="light" :fields="fields" :items="events" :busy="loading"
              show-empty empty-text="Nothing has fired yet">
@@ -47,11 +47,16 @@
       keyText(key) {
         return key ? `${key.group}.${key.name}` : '';
       },
-      refresh() {
-        this.loading = true;
+      /** quiet: a background refresh, which neither shows the busy state nor reports errors. */
+      refresh({quiet = false} = {}) {
+        this.loading = !quiet;
         return post(this.$store, '/quartz/history', {limit: 100})
           .then(data => { this.events = data.events || []; })
-          .catch(error => this.$emit('showResult', {success: false, message: errorMessage(error)}))
+          .catch(error => {
+            if (!quiet) {
+              this.$emit('showResult', {success: false, message: errorMessage(error)});
+            }
+          })
           .finally(() => { this.loading = false; });
       },
     },

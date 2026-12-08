@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows}
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -177,4 +177,10 @@ test('triggerRowsLeaveIdleTriggersAlone', () => {
 test('triggerRowsOfferNoInterruptForAJobThatCannotBeInterrupted', () => {
   const [row] = triggerRows([once], runningOf(once), [{key: {name: 'ChatEnable', group: 'DEFAULT'}, interruptible: false}]);
   assert.equal(row.canInterrupt, false);
+});
+
+test('keepExpandedCarriesOpenDetailsAcrossARefresh', () => {
+  const before = [{id: 'a', _showDetails: true}, {id: 'b', _showDetails: false}, {id: 'gone', _showDetails: true}];
+  const after = keepExpanded(before, [{id: 'a'}, {id: 'b'}, {id: 'new'}]);
+  assert.deepEqual(after.map(r => [r.id, !!r._showDetails]), [['a', true], ['b', false], ['new', false]]);
 });
