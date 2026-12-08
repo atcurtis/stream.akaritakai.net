@@ -1,0 +1,84 @@
+package net.akaritakai.stream.scheduling;
+
+import net.akaritakai.stream.UnitTests;
+import net.akaritakai.stream.scheduling.jobs.SetVariablesJob;
+import org.junit.Test;
+import org.junit.experimental.categories.Category;
+import org.quartz.*;
+import org.quartz.impl.matchers.KeyMatcher;
+import org.quartz.listeners.JobListenerSupport;
+
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+import javax.management.StandardMBean;
+import java.lang.management.ManagementFactory;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.junit.Assert.assertEquals;
+
+@Category(UnitTests.class)
+public class SetVariablesJobTest {
+
+    public static class InMemoryState extends ConcurrentHashMap<String, Object> implements StateStoreMBean {
+    }
+
+    @Test
+    public void applyPutsAndDeletes() {
+        Map<String, Object> state = new HashMap<>(Map.of("gone", "x"));
+        SetVariablesJob.apply(state, Map.of("slot1.title", "Kuma EP 7", "gone", "__delete__"));
+        assertEquals(Map.of("slot1.title", "Kuma EP 7"), state);
+    }
+
+    @Test
+    public void missedChangesApplyInScheduledOrder() throws Exception {
+        InMemoryState testState = new InMemoryState();
+        ObjectName name = new ObjectName("net.akaritakai.stream.test:type=StateStore,id=missedChanges");
+        MBeanServer server = ManagementFactory.getPlatformMBeanServer();
+        server.registerMBean(new StandardMBean(testState, StateStoreMBean.class), name);
+        try {
+            Scheduler scheduler = TestDatabase.scheduler();
+            Utils.set(scheduler, StateStoreMBean.KEY, name);
+
+            JobKey jobKey = JobKey.jobKey("SetVariables-missedChanges", "test");
+            List<String> applied = Collections.synchronizedList(new ArrayList<>());
+            scheduler.getListenerManager().addJobListener(new JobListenerSupport() {
+                @Override
+                public String getName() {
+                    return "missedChangesRecorder";
+                }
+
+                @Override
+                public void jobWasExecuted(JobExecutionContext context, JobExecutionException jobException) {
+                    applied.add(context.getMergedJobDataMap().getString("order.v"));
+                }
+            }, KeyMatcher.keyEquals(jobKey));
+
+            JobDetail job = JobBuilder.newJob(SetVariablesJob.class).withIdentity(jobKey).storeDurably().build();
+            Instant now = Instant.now();
+            Set<Trigger> triggers = new HashSet<>();
+            for (int i = 1; i <= 3; i++) {
+                triggers.add(TriggerBuilder.newTrigger()
+                        .withIdentity("missed-" + i, "test")
+                        .forJob(jobKey)
+                        .usingJobData("order.v", String.valueOf(i))
+                        .startAt(Date.from(now.minusSeconds(360 - 60L * i)))
+                        .withSchedule(SimpleScheduleBuilder.simpleSchedule()
+                                .withMisfireHandlingInstructionIgnoreMisfires())
+                        .build());
+            }
+            scheduler.scheduleJob(job, triggers, true);
+            scheduler.start();
+
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (applied.size() < 3 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50);
+            }
+            assertEquals(List.of("1", "2", "3"), applied);
+            assertEquals("3", testState.get("order.v"));
+        } finally {
+            server.unregisterMBean(name);
+        }
+    }
+}

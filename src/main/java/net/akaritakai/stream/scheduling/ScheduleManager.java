@@ -104,6 +104,12 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
             scheduler.addJob(JobBuilder.newJob(StreamPlayJob.class).withIdentity("StreamPlay").storeDurably().build(), false);
         }
 
+        if (!scheduler.checkExists(JobKey.jobKey("SetVariables"))) {
+            scheduler.addJob(JobBuilder.newJob(SetVariablesJob.class).withIdentity("SetVariables")
+                    .withDescription("Copies its job data into the variable store; __delete__ removes a variable")
+                    .storeDurably().build(), false);
+        }
+
         if (!scheduler.checkExists(JobKey.jobKey("StreamStop"))) {
             scheduler.addJob(JobBuilder.newJob(StreamStopJob.class).withIdentity("StreamStop").storeDurably().build(), false);
         }
@@ -321,6 +327,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         Utils.set(_scheduler, ScriptManagerMBean.KEY, scriptManagerName);
         Utils.set(_scheduler, ScheduleManagerMBean.KEY, scheduleManagerName);
         Utils.set(_scheduler, StreamerMBean.KEY, streamerName);
+        Utils.set(_scheduler, StateStoreMBean.KEY, stateStoreName);
         Utils.set(_scheduler, ChatManagerMBean.KEY, chatManagerName);
         Utils.set(_scheduler, Config.KEY, config);
         shutdownActions.add(_scheduler::shutdown);
