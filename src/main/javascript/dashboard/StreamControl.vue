@@ -4,7 +4,7 @@
     <tr><td width="50%">
       <div class="form-group">
       <input v-model="selectionFilter" type="text" class="form-control" id="prefix"
-           placeholder="Filter/Search - max 10 results">
+           placeholder="Filter/Search - max 15 results">
       <br>
       <b-table class="scroll-x max50wt" small head-variant="light"
            id="stream-entries" ref="streamEntries"
