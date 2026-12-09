@@ -47,6 +47,9 @@ public class ConfigData {
   // Sites scripts may fetch() from, and fetch's limits; missing means scripts may fetch nothing
   ScriptFetchConfig scriptFetch;
 
+  // Discord webhook scripts' discord.post sends to; missing means posts are only logged. Secret: never log it
+  String discordWebhookUrl;
+
   @JsonPOJOBuilder(withPrefix = "")
   public static class ConfigDataBuilder {
   }

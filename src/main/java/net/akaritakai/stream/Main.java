@@ -360,7 +360,7 @@ public class Main {
         Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
         ssc.ifPresent(s -> shutdownActions.add(s::delete));
 
-        ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
+        ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch(), config.getDiscordWebhookUrl());
         mBeanServer.registerMBean(scriptManager, scriptManagerName);
 
         ScheduleManager scheduleManager = new ScheduleManager(startTimer);
