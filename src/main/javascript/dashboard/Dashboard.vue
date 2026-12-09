@@ -38,13 +38,13 @@
                 <quartz-status/>
               </b-tab>
               <b-tab title="Variables" lazy>
-                <quartz-variables v-on:showResult="showResult" v-on:scheduleChange="scheduleChange"/>
+                <quartz-variables v-on:showResult="showResult"/>
               </b-tab>
               <b-tab title="Jobs" lazy>
                 <quartz-jobs v-on:showResult="showResult"/>
               </b-tab>
               <b-tab title="Triggers" lazy>
-                <quartz-triggers ref="triggers" v-on:showResult="showResult"/>
+                <quartz-triggers v-on:showResult="showResult"/>
               </b-tab>
             </b-tabs>
           </b-tab>
@@ -215,18 +215,6 @@
       resetApiKey() {
         this.form.apiKey = this.apiKey; // populate the old value into the field
         this.$store.dispatch('apiKey/set', ''); // clear the api key
-      },
-      scheduleChange(name) {
-        // Switch to the Triggers sub-tab (it is lazy, so wait for it to mount), then open the form.
-        this.schedulingTab = 3;
-        const open = (attempts) => {
-          if (this.$refs.triggers) {
-            this.$refs.triggers.openForm({job: {name: 'SetVariables', group: 'DEFAULT'}, data: [{key: name, value: ''}]});
-          } else if (attempts > 0) {
-            setTimeout(() => open(attempts - 1), 100);
-          }
-        };
-        this.$nextTick(() => open(20));
       },
       showResult(result) {
         const alert = {
