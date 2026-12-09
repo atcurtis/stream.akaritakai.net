@@ -44,6 +44,9 @@ public class ConfigData {
 
   String[] fortuneFiles;
 
+  // Sites scripts may fetch() from, and fetch's limits; missing means scripts may fetch nothing
+  ScriptFetchConfig scriptFetch;
+
   @JsonPOJOBuilder(withPrefix = "")
   public static class ConfigDataBuilder {
   }
