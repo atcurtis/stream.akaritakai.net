@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.chat.ChatManagerMBean;
 import net.akaritakai.stream.chat.FortuneStoreMBean;
 import net.akaritakai.stream.config.ScriptFetchConfig;
+import net.akaritakai.stream.discord.DiscordManagerMBean;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.quartz.TaskEntry;
@@ -183,6 +184,7 @@ public class ScriptManager implements ScriptManagerMBean {
         expose(scope, "telemetry", telemetryStoreName, TelemetryStoreMBean.class);
         expose(scope, "state", stateStoreName, StateStoreMBean.class);
         expose(scope, "fortune", fortuneStoreName, FortuneStoreMBean.class);
+        expose(scope, "discord", discordManagerName, DiscordManagerMBean.class);
 
         try {
             resultBuilder.success(false);

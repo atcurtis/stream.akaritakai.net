@@ -4,6 +4,7 @@ import io.vertx.core.Vertx;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.InitDB;
 import net.akaritakai.stream.chat.ChatManagerMBean;
+import net.akaritakai.stream.discord.DiscordManagerMBean;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.config.ShutdownAction;
@@ -409,6 +410,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         Utils.set(_scheduler, StreamerMBean.KEY, streamerName);
         Utils.set(_scheduler, StateStoreMBean.KEY, stateStoreName);
         Utils.set(_scheduler, ChatManagerMBean.KEY, chatManagerName);
+        Utils.set(_scheduler, DiscordManagerMBean.KEY, discordManagerName);
         Utils.set(_scheduler, Config.KEY, config);
         SchedulerEvents.GLOBAL.attach(_scheduler);
         shutdownActions.add(_scheduler::shutdown);
