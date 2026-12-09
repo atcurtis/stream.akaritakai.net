@@ -17,9 +17,6 @@ export default [
       // Maven build output (bundled JS) and the Node install used by frontend-maven-plugin
       'target/**',
       'node/**',
-      // Vendored Ace editor modules
-      'public/mode-javascript.js',
-      'public/theme-monokai.js',
     ],
   },
 
