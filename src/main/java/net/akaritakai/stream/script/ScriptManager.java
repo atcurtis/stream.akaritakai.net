@@ -47,6 +47,12 @@ import static net.akaritakai.stream.config.GlobalNames.*;
 public class ScriptManager implements ScriptManagerMBean {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
+    private static final String RESULT_BINDING = "__scriptResult__";
+    private static final String RESULT_TO_JSON = "(function (value) {\n"
+            + "  function text(v) { try { return String(v); } catch (e) { return Object.prototype.toString.call(v); } }\n"
+            + "  try { var json = JSON.stringify(value); return json === undefined ? text(value) : json; }\n"
+            + "  catch (e) { return text(value); }\n"
+            + "})(" + RESULT_BINDING + ")";
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
     /** Run before each script to give it the standard console and localStorage; see the files. */
     private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"),
@@ -198,6 +204,8 @@ public class ScriptManager implements ScriptManagerMBean {
                 resultBuilder.outputClassName(result.getClass().getName());
                 if (result instanceof CharSequence || result instanceof Number) {
                     resultBuilder.output(result.toString());
+                } else if (isScriptValue(result)) {
+                    resultBuilder.output(toJson(engine, context, scope, result));
                 } else {
                     try {
                         resultBuilder.output(new ObjectMapper().writeValueAsString(result));
@@ -214,6 +222,26 @@ public class ScriptManager implements ScriptManagerMBean {
             resultBuilder.stdout(stdout.toString());
         }
         return resultBuilder.build();
+    }
+
+    /** A JavaScript object (a Date, array, plain object, function...) rather than a Java one. */
+    private static boolean isScriptValue(Object value) {
+        return value.getClass().getName().startsWith("org.mozilla.javascript.");
+    }
+
+    /**
+     * A JavaScript value as JSON.stringify gives it, so Dates become ISO-8601 strings wherever they are;
+     * its text when it has no JSON (a function, a cycle). Jackson can't do this: it would walk Rhino's
+     * internals outside the engine.
+     */
+    private static String toJson(ScriptEngine engine, ScriptContext context, Bindings scope, Object value)
+            throws ScriptException {
+        scope.put(RESULT_BINDING, value);
+        try {
+            return String.valueOf(engine.eval(RESULT_TO_JSON, context));
+        } finally {
+            scope.remove(RESULT_BINDING);
+        }
     }
 
     private void expose(Bindings scope, String name, ObjectName objectName, Class<?> beanClass) {
