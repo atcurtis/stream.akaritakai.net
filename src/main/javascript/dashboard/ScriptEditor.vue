@@ -43,7 +43,7 @@
   import {mapState} from 'vuex';
   import axios from 'axios';
   import {post, errorMessage} from './scheduling/api.js';
-  import {overwritesOtherScript} from './scheduling/scripts.js';
+  import {overwritesOtherScript, formatRunResult} from './scheduling/scripts.js';
   import VueCodeEditor from 'vue2-code-editor';
   // The editor's JavaScript mode and theme register themselves with ace when imported.
   import 'brace/ext/language_tools';
@@ -113,17 +113,10 @@
         }).then(response => {
           this.inProgress = false;
           if (response.data.result) {
-            //console.log("response = " + JSON.stringify(response.data));
-            this.output += "\nsuccess: " + response.data.result.success + "\n";
-            if (response.data.result.success) {
-              this.output += response.data.result.output;
-            } else {
-              this.output = JSON.stringify(response.data.result, null, 2);
-            }
+            this.output += "\n" + formatRunResult(response.data.result);
           } else {
-            this.output += "unparsable: " + JSON.stringify(response.data, null, 2)
+            this.output += "unparsable: " + JSON.stringify(response.data, null, 2) + "\n";
           }
-          this.output += "\n";
         }).catch(error => {
           if (error.response) {
             this.output += "error: " + error.response.data + "\n";
