@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Move the server to Java 25, bring in `org.xiphis:mpegts-streamer` 2.1.0, and add an optional server-side live
+**Goal:** On top of Java 25 (issue #263, a prerequisite), bring in `org.xiphis:mpegts-streamer` 2.1.0, and add an optional server-side live
 HLS playout. It covers a file or memory store, intro and outro clips, pause through a looped clip, and on-screen text
 through WebVTT.
 
@@ -23,7 +23,7 @@ mpegts-streamer 2.1.0, Vue 2 + hls.js.
 ## Global Constraints
 
 - Branch `feature/240-mpegts-live-hls`, worktree `.claude/worktrees/mpegts-live-hls`. Never switch branches in the main checkout, which belongs to the Quartz UI session.
-- Java 25 (`maven.compiler.release` 25) for the build, the CI workflows and the README. Build locally with `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`.
+- Java 25 comes from issue #263, which must be merged to `master` before Task 2 starts; rebase this branch on it. Build locally with `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`.
 - The dependency is `org.xiphis:mpegts-streamer:2.1.0` from repository id `github`, URL `https://maven.pkg.github.com/atcurtis/*`, releases only.
 - `m3u8-parser` goes to 0.30. Never exclude or downgrade netty modules; keep the `netty-bom` pin at or above 4.2.21.Final.
 - Frontend: Vue 2 caps Vite at 7, and `eslint-plugin-vue` 10 needs an explicit parser. Use the pinned npm (`./npm`).
@@ -62,7 +62,7 @@ mpegts-streamer 2.1.0, Vue 2 + hls.js.
 
 | Stage | Tasks | Depends on | Can run alongside |
 |---|---|---|---|
-| A. Toolchain | 1 Java 25 | — | 13 (frontend) |
+| A. Prerequisite | 1 rebase on #263 (Java 25) | #263 merged | 13 (frontend) |
 | B. Dependencies | 2 upgrades, 3 add mpegts-streamer | 1 → 2 → 3 | 13 |
 | C. Building blocks | 4 settings, 5 memory store, 6 handler, 7 resolution and timing, 12a text cleaning | 3 (4 first; then 5, 6, 7, 12a in any order) | each other |
 | D. Playout | 8 LivePlayout core | 4, 5, 7 | 6 |
@@ -72,7 +72,7 @@ mpegts-streamer 2.1.0, Vue 2 + hls.js.
 | H. Finish | 14 docs, full smoke in both modes, PR | all | — |
 
 Why this order:
-- Java 25 comes first, because the library jar can't even be loaded on 17.
+- Java 25 (#263) comes first, because the library jar can't even be loaded on 17.
 - The upgrades go in before the library, so a breakage can be traced to one change.
 - The building blocks are pure and unit-testable, so they land before anything touches the live server.
 - Wiring (Task 9) is the first point where the server behaviour changes, and it ships start, stop and end only.
@@ -80,27 +80,23 @@ Why this order:
 
 ---
 
-### Task 1: Java 25 toolchain
+### Task 1: Prerequisite — Java 25 from #263
 
-**Files:**
-- Modify: `pom.xml` (properties `maven.compiler.source/target` → `maven.compiler.release` 25; `lombok.version`; `maven-compiler-plugin` version)
-- Modify: `.github/workflows/maven.yml`, `.github/workflows/buildrelease.yml` (`java-version: '25'`)
-- Modify: `README.md` (Build Instructions and Runtime: Java 25 path)
+Java 25 itself (pom, Lombok, plugins, CI `java-version`, README, the virtual-thread investigation) is done in
+issue #263, not in this plan.
 
-**Interfaces:** Produces a build that runs on JDK 25. Nothing else.
+**Interfaces:** Produces a `master` that builds and runs on JDK 25.
 
-- [ ] **Step 1:** Set `<maven.compiler.release>25</maven.compiler.release>` and drop source/target. Set `lombok.version` to the newest release that supports JDK 25 (1.18.40 or later), and `maven-compiler-plugin` to its current 3.x.
-- [ ] **Step 2:** Run `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 mvn -q clean verify`. Expected: BUILD SUCCESS, with the javascript tests passing too.
-- [ ] **Step 3:** Fix what breaks on 25: removed APIs, Rhino or Nashorn scripting, and `--add-opens` for Quartz, c3p0 or Lombok. Fix at the source, and add runtime flags only in the appassembler config if they can't be avoided.
-- [ ] **Step 4:** Update the two workflows and the README to Java 25 (path `/usr/lib/jvm/java-25-openjdk-amd64`).
-- [ ] **Step 5:** Run smoke test S1 on JDK 25. Then add a memory note that local builds now use JDK 25: update `local-jdk-setup.md`.
-- [ ] **Step 6:** Commit: `Build and run on Java 25 (#240)`.
+- [ ] **Step 1:** Check that #263 is merged: `gh issue view 263 --json state` shows `CLOSED`, and `master`'s `pom.xml` has `<maven.compiler.release>25</maven.compiler.release>`. If it doesn't, stop. This plan waits for it.
+- [ ] **Step 2:** Rebase: `git fetch origin && git rebase origin/master`. The branch holds only docs at this point, so it applies cleanly.
+- [ ] **Step 3:** Run `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 mvn -q clean verify` and smoke test S1. Expected: both pass. This is the baseline for every later task.
+- [ ] **Step 4:** Push with `git push --force-with-lease`. The branch was rebased, and it carries docs only.
 
 ### Task 2: Upgrade direct dependencies and plugins
 
 **Files:** Modify `pom.xml` only.
 
-**Interfaces:** Consumes Task 1.
+**Interfaces:** Consumes Task 1 (Java 25 `master`). Skip any group that #263 already upgraded.
 
 - [ ] **Step 1:** Run `mvn versions:display-dependency-updates versions:display-plugin-updates` and look at the Dependabot alerts (`gh api repos/atcurtis/stream.akaritakai.net/dependabot/alerts --jq '.[] | select(.state=="open") | .security_vulnerability.package.name + " " + .security_vulnerability.first_patched_version.identifier'`).
 - [ ] **Step 2:** Upgrade in groups, one commit each, running `mvn -q verify` and smoke test S1 after each group:
