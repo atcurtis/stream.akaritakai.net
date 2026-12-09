@@ -49,7 +49,7 @@ public class ScriptManager implements ScriptManagerMBean {
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
     /** Run before each script to give it the standard console and localStorage; see the files. */
     private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"),
-            readResource("fetch.js"));
+            readResource("fetch.js"), readResource("csv.js"));
 
     /**
      * Only a template: each run gets a fresh engine from its factory, because a Rhino engine shares its
@@ -171,6 +171,7 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("log", log);
         scope.put("job", jobData);
         scope.put("console", new ScriptConsole(log, logSequence));
+        scope.put("CSV", new ScriptCsv());
         scope.put("fetch", new ScriptFetch(_fetchConfig, _fetchSites, _httpClient, log));
         scope.put("localStorage", new ScriptStorage(
                 _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class), log));
