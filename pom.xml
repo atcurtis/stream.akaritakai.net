@@ -11,10 +11,9 @@
 
     <properties>
         <mainClass>net.akaritakai.stream.Main</mainClass>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <lombok.version>1.18.38</lombok.version>
+        <lombok.version>1.18.42</lombok.version>
         <vertx.version>5.0.12</vertx.version>
         <script.extension></script.extension>
         <rhino.version>24.1.1</rhino.version>
@@ -346,7 +345,8 @@
                         <goals><goal>assemble</goal></goals>
                         <phase>prepare-package</phase>
                         <configuration>
-                            <extraJvmArguments></extraJvmArguments>
+                            <!-- sqlite-jdbc loads its native library with System.load, which Java 25 warns about without this -->
+                            <extraJvmArguments>--enable-native-access=ALL-UNNAMED</extraJvmArguments>
                             <programs>
                                 <program>
                                     <mainClass>${mainClass}</mainClass>
@@ -407,6 +407,7 @@
                     <threadCount>1</threadCount>
                     <perCoreThreadCount>true</perCoreThreadCount>
                     <groups>net.akaritakai.stream.UnitTests</groups>
+                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
                 </configuration>
             </plugin>
         </plugins>

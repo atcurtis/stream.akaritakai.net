@@ -5,7 +5,7 @@ Foo Bar
 Build Instructions
 ------------------
 
-    export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+    export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
     export PATH=$JAVA_HOME/bin:$PATH
     mvn clean package
 
@@ -13,7 +13,7 @@ Build Instructions
 
 Runtime Dependencies
 --------------------
-The `JAVA_HOME` environment variable should point to a Java 17 JRE or JDK.
+The `JAVA_HOME` environment variable should point to a Java 25 JRE or JDK.
 
 Credits
 -------
