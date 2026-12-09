@@ -93,14 +93,14 @@
         if (this.live) {
           return null;
         } else if (this.streamStartingSoon || this.streamPaused) {
-          return videojs.formatTime(this.seekTime / 1000, 1)
+          return videojs.time.formatTime(this.seekTime / 1000, 1)
             + " / "
-            + videojs.formatTime(this.mediaDuration / 1000, 1);
+            + videojs.time.formatTime(this.mediaDuration / 1000, 1);
         } else if (this.streamRunning) {
           const currentPosition = ((this.now - this.startTime) + this.seekTime) / 1000;
-          return videojs.formatTime(currentPosition, 1)
+          return videojs.time.formatTime(currentPosition, 1)
             + " / "
-            + videojs.formatTime(this.mediaDuration / 1000, 1);
+            + videojs.time.formatTime(this.mediaDuration / 1000, 1);
         } else {
           return null;
         }
@@ -108,7 +108,7 @@
       streamStartInDescription() {
         if (this.streamStartingSoon) {
           const timeUntil = (this.startTime - this.now) / 1000;
-          return videojs.formatTime(timeUntil, 1);
+          return videojs.time.formatTime(timeUntil, 1);
         } else {
           return null;
         }
