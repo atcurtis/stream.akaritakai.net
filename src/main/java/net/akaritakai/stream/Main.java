@@ -41,6 +41,7 @@ import net.akaritakai.stream.log.DashboardLogAppender;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
 import net.akaritakai.stream.scheduling.ScheduleManager;
 import net.akaritakai.stream.scheduling.StateStore;
+import net.akaritakai.stream.discord.DiscordManager;
 import net.akaritakai.stream.script.ScriptManager;
 import net.akaritakai.stream.streamer.Streamer;
 import net.akaritakai.stream.telemetry.TelemetryStore;
@@ -360,7 +361,7 @@ public class Main {
         Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
         ssc.ifPresent(s -> shutdownActions.add(s::delete));
 
-        ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch(), config.getDiscordWebhookUrl());
+        ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
         mBeanServer.registerMBean(scriptManager, scriptManagerName);
 
         ScheduleManager scheduleManager = new ScheduleManager(startTimer);
@@ -409,6 +410,10 @@ public class Main {
         ChatManager chatManager = new ChatManager(startTimer, emojiStore, config);
         mBeanServer.registerMBean(chatManager, chatManagerName);
         startTimer.touch("Chat manager created");
+
+        DiscordManager discordManager = new DiscordManager(config.getDiscordWebhookUrl());
+        mBeanServer.registerMBean(discordManager, discordManagerName);
+        startTimer.touch("Discord manager created ({})", discordManager.isConfigured() ? "webhook set" : "no webhook");
 
         chatManager.addCustomEmojis(opt.emojisFile);
         startTimer.touch("after loading custom emojis");

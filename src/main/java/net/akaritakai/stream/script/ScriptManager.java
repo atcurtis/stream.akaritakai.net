@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.chat.ChatManagerMBean;
 import net.akaritakai.stream.chat.FortuneStoreMBean;
 import net.akaritakai.stream.config.ScriptFetchConfig;
+import net.akaritakai.stream.discord.DiscordManagerMBean;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.quartz.TaskEntry;
@@ -62,13 +63,10 @@ public class ScriptManager implements ScriptManagerMBean {
     private final ScriptFetchConfig _fetchConfig;
     private final List<ScriptFetch.Site> _fetchSites;
     private final HttpClient _httpClient;
-    /** The webhook scripts' discord.post sends to; null when none is configured. Holds a secret: never log it. */
-    private final String _discordWebhookUrl;
-    private final HttpClient _discordClient;
 
-    public ScriptManager(TouchTimer timer, ScriptFetchConfig fetchConfig, String discordWebhookUrl) {
+    public ScriptManager(TouchTimer timer, ScriptFetchConfig fetchConfig) {
         this(new ScriptEngineManager().getEngineByMimeType("application/javascript"), null,
-                fetchConfig != null ? fetchConfig : ScriptFetchConfig.NONE, discordWebhookUrl);
+                fetchConfig != null ? fetchConfig : ScriptFetchConfig.NONE);
         LOG.info("ScriptEngine: {}", _scriptEngine);
 
         Bindings bindings = _scriptEngine.getBindings(ScriptContext.ENGINE_SCOPE);
@@ -90,18 +88,11 @@ public class ScriptManager implements ScriptManagerMBean {
     }
 
     ScriptManager(ScriptEngine scriptEngine, Map<String, Object> state, ScriptFetchConfig fetchConfig) {
-        this(scriptEngine, state, fetchConfig, null);
-    }
-
-    ScriptManager(ScriptEngine scriptEngine, Map<String, Object> state, ScriptFetchConfig fetchConfig,
-                  String discordWebhookUrl) {
         _scriptEngine = scriptEngine;
         _state = state;
         _fetchConfig = Objects.requireNonNull(fetchConfig);
         _fetchSites = ScriptFetch.parseAllowlist(fetchConfig.getAllowlist(), LOG);
         _httpClient = ScriptFetch.newClient(fetchConfig);
-        _discordWebhookUrl = discordWebhookUrl;
-        _discordClient = ScriptDiscord.newClient();
     }
 
     private static String readResource(String name) {
@@ -183,7 +174,6 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("console", new ScriptConsole(log, logSequence));
         scope.put("CSV", new ScriptCsv());
         scope.put("fetch", new ScriptFetch(_fetchConfig, _fetchSites, _httpClient, log));
-        scope.put("discord", new ScriptDiscord(_discordWebhookUrl, _discordClient, log));
         scope.put("localStorage", new ScriptStorage(
                 _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class), log));
 
@@ -194,6 +184,7 @@ public class ScriptManager implements ScriptManagerMBean {
         expose(scope, "telemetry", telemetryStoreName, TelemetryStoreMBean.class);
         expose(scope, "state", stateStoreName, StateStoreMBean.class);
         expose(scope, "fortune", fortuneStoreName, FortuneStoreMBean.class);
+        expose(scope, "discord", discordManagerName, DiscordManagerMBean.class);
 
         try {
             resultBuilder.success(false);

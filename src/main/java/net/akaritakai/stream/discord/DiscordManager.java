@@ -1,8 +1,9 @@
-package net.akaritakai.stream.script;
+package net.akaritakai.stream.discord;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URI;
@@ -17,11 +18,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Lets scripts post messages to Discord through the webhook in the config's {@code discordWebhookUrl}, bound
- * as {@code discord}. A webhook URL carries its secret token, so neither the URL nor anything Discord sends
- * back verbatim is logged or put in an error: messages name the webhook by its numeric id only.
+ * Posts messages to Discord through the webhook in the config's {@code discordWebhookUrl}. Registered as an
+ * MBean under {@code GlobalNames.discordManagerName}, so scripts reach it as {@code discord}, as they do chat.
+ * A webhook URL carries its secret token, so neither the URL nor anything Discord sends back verbatim is
+ * logged or put in an error: messages name the webhook by its numeric id only.
  */
-public final class ScriptDiscord {
+public final class DiscordManager implements DiscordManagerMBean {
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordManager.class);
     /** Discord's limit on a message's content. */
     static final int MAX_CONTENT_LENGTH = 2000;
     /** The longest rate-limit wait honoured; Discord asking for longer fails the post instead. */
@@ -33,26 +36,21 @@ public final class ScriptDiscord {
 
     private final String webhookUrl;
     private final HttpClient client;
-    private final Logger log;
 
-    ScriptDiscord(String webhookUrl, HttpClient client, Logger log) {
+    /** webhookUrl may be null or blank: posts are then only logged. */
+    public DiscordManager(String webhookUrl) {
         this.webhookUrl = webhookUrl == null || webhookUrl.isBlank() ? null : webhookUrl.trim();
-        this.client = client;
-        this.log = log;
+        this.client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    /** The client scripts' Discord posts share. */
-    static HttpClient newClient() {
-        return HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+    @Override
+    public boolean isConfigured() {
+        return webhookUrl != null;
     }
 
-    /**
-     * Posts content as a message. Returns true once Discord accepts it, or false, with a warning in the
-     * script's log, when no webhook is configured. Throws when the content is empty or too long, or when
-     * Discord can't be reached or rejects the message; a rate limit is waited out and retried once.
-     */
-    public boolean post(String content) throws InterruptedException {
+    @Override
+    public boolean post(String content) {
         if (content == null || content.isEmpty()) {
             throw new IllegalArgumentException("discord.post needs a message to send");
         }
@@ -62,7 +60,7 @@ public final class ScriptDiscord {
                     + " characters, over Discord's limit of " + MAX_CONTENT_LENGTH);
         }
         if (webhookUrl == null) {
-            log.warn("discord.post: no discordWebhookUrl is configured, so this was not sent: {}", content);
+            LOG.warn("discord.post: no discordWebhookUrl is configured, so this was not sent: {}", content);
             return false;
         }
         URI uri;
@@ -92,20 +90,28 @@ public final class ScriptDiscord {
             if (waitMs > MAX_RETRY_WAIT_MS) {
                 throw rejected(response, webhook, "asked to wait " + waitMs + " ms");
             }
-            log.info("discord.post: {} is rate limited; retrying in {} ms", webhook, waitMs);
-            Thread.sleep(waitMs);
+            LOG.info("discord.post: {} is rate limited; retrying in {} ms", webhook, waitMs);
+            try {
+                Thread.sleep(waitMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("discord.post was interrupted while rate limited");
+            }
             response = send(request, webhook);
         }
         if (response.statusCode() / 100 != 2) {
             throw rejected(response, webhook, null);
         }
-        log.info("discord.post: sent {} characters to {}", length, webhook);
+        LOG.info("discord.post: sent {} characters to {}", length, webhook);
         return true;
     }
 
-    private HttpResponse<String> send(HttpRequest request, String webhook) throws InterruptedException {
+    private HttpResponse<String> send(HttpRequest request, String webhook) {
         try {
             return client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("discord.post was interrupted");
         } catch (IOException e) {
             // Report only the kind of failure: an exception's message could carry the URL.
             throw new IllegalStateException("discord.post could not reach Discord (" + webhook + "): "
@@ -124,7 +130,7 @@ public final class ScriptDiscord {
         JsonNode json = parse(response.body());
         double seconds = json != null && json.path("retry_after").isNumber()
                 ? json.path("retry_after").asDouble()
-                : response.headers().firstValue("Retry-After").map(ScriptDiscord::parseSeconds).orElse(1.0);
+                : response.headers().firstValue("Retry-After").map(DiscordManager::parseSeconds).orElse(1.0);
         return (long) Math.ceil(Math.max(0, seconds) * 1000);
     }
 

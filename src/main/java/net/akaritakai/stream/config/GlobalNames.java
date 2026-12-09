@@ -32,6 +32,7 @@ public final class GlobalNames {
     public static final ObjectName telemetryStoreName;
     public static final ObjectName fortuneStoreName;
     public static final ObjectName stateStoreName;
+    public static final ObjectName discordManagerName;
 
     static {
         try {
@@ -42,6 +43,7 @@ public final class GlobalNames {
             telemetryStoreName = new ObjectName("net.akaritakai.stream:type=TelemetryStore");
             fortuneStoreName = new ObjectName("net.akaritakai.stream:type=FortuneStore");
             stateStoreName = new ObjectName("net.akaritakai.stream:type=StateStore");
+            discordManagerName = new ObjectName("net.akaritakai.stream:type=DiscordManager");
         } catch (MalformedObjectNameException e) {
             throw new RuntimeException(e);
         }
