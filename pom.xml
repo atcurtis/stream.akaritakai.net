@@ -345,8 +345,15 @@
                         <goals><goal>assemble</goal></goals>
                         <phase>prepare-package</phase>
                         <configuration>
-                            <!-- sqlite-jdbc loads its native library with System.load, which Java 25 warns about without this -->
-                            <extraJvmArguments>--enable-native-access=ALL-UNNAMED</extraJvmArguments>
+                            <!-- enable-native-access: sqlite-jdbc loads its native library with System.load,
+                                 which Java 25 warns about without this.
+                                 UseCompactObjectHeaders: smaller object headers, so a smaller heap (Java 25+).
+                                 UseZGC: generational ZGC for short GC pauses, at the cost of some extra memory. -->
+                            <extraJvmArguments>
+                                --enable-native-access=ALL-UNNAMED
+                                -XX:+UseCompactObjectHeaders
+                                -XX:+UseZGC
+                            </extraJvmArguments>
                             <programs>
                                 <program>
                                     <mainClass>${mainClass}</mainClass>
