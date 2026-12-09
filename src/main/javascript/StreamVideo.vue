@@ -164,7 +164,7 @@
             // Only called if the stream is pre-recorded
             const currentTime = this.player_.currentTime();
             const duration = this.player_.duration();
-            const timeString = videojs.formatTime(currentTime, 1) + " / " + videojs.formatTime(duration, 1);
+            const timeString = videojs.time.formatTime(currentTime, 1) + " / " + videojs.time.formatTime(duration, 1);
             videojs.dom.emptyEl(this.el());
             videojs.dom.appendContent(this.el(), mediaName + " - " + timeString);
           }

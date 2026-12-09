@@ -392,7 +392,7 @@
         return dt.toMillis();
       },
       liveOrDuration(metadata) {
-        return metadata.live ? "LIVE" : videojs.formatTime(metadata.duration / 1000, 1)
+        return metadata.live ? "LIVE" : videojs.time.formatTime(metadata.duration / 1000, 1)
       }
     }
   }
