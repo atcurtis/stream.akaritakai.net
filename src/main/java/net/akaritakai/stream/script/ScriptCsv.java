@@ -1,16 +1,33 @@
 package net.akaritakai.stream.script;
 
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVPrinter;
+import org.apache.commons.csv.CSVRecord;
+import org.apache.commons.csv.QuoteMode;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Parses and writes CSV for scripts, bound as {@code CSV} until csv.js replaces it with the script-facing
- * {@code CSV.parse} and {@code CSV.stringify}. Follows RFC 4180: quoted fields may hold the delimiter, doubled
- * quotes and line breaks, and lines may end with CRLF, LF or CR. csv.js checks the options; delimiter and
- * quote are single, different characters.
+ * Parses and writes CSV for scripts with Apache Commons CSV, bound as {@code CSV} until csv.js replaces it
+ * with the script-facing {@code CSV.parse} and {@code CSV.stringify}. Follows RFC 4180: quoted fields may
+ * hold the delimiter, doubled quotes and line breaks, and lines may end with CRLF, LF or CR. csv.js checks
+ * the options; delimiter and quote are single, different characters.
  */
 public final class ScriptCsv {
     private static final char BOM = '﻿';
+    /** Commons CSV's message for a quoted field that never ends. */
+    private static final Pattern UNTERMINATED = Pattern.compile(
+            "\\(startline (\\d+)\\) EOF reached before encapsulated token finished");
+    /** Commons CSV's message for text after a closing quote. */
+    private static final Pattern AFTER_QUOTE = Pattern.compile(
+            "Invalid character between encapsulated token and delimiter at line: (\\d+)");
 
     /** Parsed rows, or why the text couldn't be parsed. */
     public static final class Parsed {
@@ -31,113 +48,62 @@ public final class ScriptCsv {
         }
     }
 
+    private static CSVFormat format(String delimiter, String quote) {
+        return CSVFormat.RFC4180.builder()
+                .setDelimiter(delimiter.charAt(0))
+                .setQuote(quote.charAt(0))
+                .get();
+    }
+
     /** Splits text into rows of fields; an empty line is skipped when skipEmptyLines. */
     public Parsed parse(String text, String delimiter, String quote, boolean skipEmptyLines) {
-        char delim = delimiter.charAt(0);
-        char q = quote.charAt(0);
-        int start = !text.isEmpty() && text.charAt(0) == BOM ? 1 : 0;
-        int length = text.length();
+        // Commons CSV keeps a byte order mark as part of the first field.
+        String csv = !text.isEmpty() && text.charAt(0) == BOM ? text.substring(1) : text;
+        CSVFormat format = format(delimiter, quote).builder().setIgnoreEmptyLines(skipEmptyLines).get();
         List<String[]> rows = new ArrayList<>();
-        List<String> fields = new ArrayList<>();
-        StringBuilder field = new StringBuilder();
-        boolean quotedRow = false;
-        int line = 1;
-        int i = start;
-        if (i == length) {
-            return new Parsed(new String[0][], null);
-        }
-        while (true) {
-            // At the start of a field.
-            boolean quoted = i < length && text.charAt(i) == q;
-            if (quoted) {
-                quotedRow = true;
-                int quoteLine = line;
-                i++;
-                while (true) {
-                    if (i >= length) {
-                        return new Parsed(null, "unterminated quoted field starting on line " + quoteLine);
-                    }
-                    char c = text.charAt(i);
-                    if (c == q) {
-                        if (i + 1 < length && text.charAt(i + 1) == q) {
-                            field.append(q);
-                            i += 2;
-                            continue;
-                        }
-                        i++;
-                        break;
-                    }
-                    if (c == '\n' || (c == '\r' && (i + 1 >= length || text.charAt(i + 1) != '\n'))) {
-                        line++;
-                    }
-                    field.append(c);
-                    i++;
-                }
-                if (i < length) {
-                    char c = text.charAt(i);
-                    if (c != delim && c != '\r' && c != '\n') {
-                        return new Parsed(null, "unexpected character after the closing quote on line " + line);
-                    }
-                }
-            } else {
-                while (i < length) {
-                    char c = text.charAt(i);
-                    if (c == delim || c == '\r' || c == '\n') {
-                        break;
-                    }
-                    field.append(c);
-                    i++;
-                }
+        try (CSVParser parser = CSVParser.parse(new StringReader(csv), format)) {
+            for (CSVRecord record : parser) {
+                rows.add(record.values());
             }
-            fields.add(field.toString());
-            field.setLength(0);
-
-            if (i < length && text.charAt(i) == delim) {
-                i++;
-                continue;
-            }
-            // End of a row: a line break or the end of the text.
-            boolean empty = fields.size() == 1 && fields.get(0).isEmpty() && !quotedRow;
-            if (!(empty && skipEmptyLines)) {
-                rows.add(fields.toArray(new String[0]));
-            }
-            fields.clear();
-            quotedRow = false;
-            if (i >= length) {
-                break;
-            }
-            if (text.charAt(i) == '\r' && i + 1 < length && text.charAt(i + 1) == '\n') {
-                i++;
-            }
-            i++;
-            line++;
-            if (i >= length) {
-                break; // A final line break adds no row.
-            }
+        } catch (IOException | UncheckedIOException | IllegalStateException e) {
+            return new Parsed(null, explain(e));
         }
         return new Parsed(rows.toArray(new String[0][]), null);
     }
 
-    /** Writes rows, quoting a field only when it holds the delimiter, the quote or a line break. */
+    /** Commons CSV's message, reworded where it is unclear to script authors. */
+    private static String explain(Exception e) {
+        Throwable cause = e instanceof UncheckedIOException && e.getCause() != null ? e.getCause() : e;
+        String message = String.valueOf(cause.getMessage());
+        Matcher m = UNTERMINATED.matcher(message);
+        if (m.find()) {
+            return "unterminated quoted field starting on line " + m.group(1);
+        }
+        m = AFTER_QUOTE.matcher(message);
+        return m.find() ? "unexpected character after the closing quote on line " + m.group(1) : message;
+    }
+
+    /**
+     * Writes rows, quoting a field when it holds the delimiter, the quote or a line break, and in the few
+     * other cases Commons CSV quotes to be safe, such as a field starting with a space.
+     */
     public String format(String[][] rows, String delimiter, String quote, String newline) {
+        CSVFormat format = format(delimiter, quote).builder()
+                .setQuoteMode(QuoteMode.MINIMAL)
+                .setRecordSeparator(newline)
+                .get();
         StringBuilder out = new StringBuilder();
-        for (int r = 0; r < rows.length; r++) {
-            if (r > 0) {
-                out.append(newline);
+        try (CSVPrinter printer = new CSVPrinter(out, format)) {
+            for (String[] row : rows) {
+                printer.printRecord((Object[]) row);
             }
-            String[] row = rows[r];
-            for (int f = 0; f < row.length; f++) {
-                if (f > 0) {
-                    out.append(delimiter);
-                }
-                String value = row[f] == null ? "" : row[f];
-                if (value.contains(delimiter) || value.contains(quote) || value.indexOf('\n') >= 0
-                        || value.indexOf('\r') >= 0) {
-                    out.append(quote).append(value.replace(quote, quote + quote)).append(quote);
-                } else {
-                    out.append(value);
-                }
-            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e); // A StringBuilder doesn't throw.
+        }
+        // Like JSON.stringify, no line break after the last row.
+        int end = out.length();
+        if (rows.length > 0 && end >= newline.length() && out.substring(end - newline.length()).equals(newline)) {
+            out.setLength(end - newline.length());
         }
         return out.toString();
     }

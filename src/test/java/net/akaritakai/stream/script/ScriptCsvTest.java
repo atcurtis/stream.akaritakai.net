@@ -99,15 +99,16 @@ public class ScriptCsvTest {
         String message = error("CSV.parse('a,b\\nc,\"d')");
         assertTrue(message, message.contains("unterminated quoted field") && message.contains("line 2"));
         message = error("CSV.parse('a,\"b\"c')");
-        assertTrue(message, message.contains("line 1"));
+        assertTrue(message, message.contains("unexpected character after the closing quote on line 1"));
         assertTrue(output("try { CSV.parse('\"x'); 'no error' } catch (e) { e.name + ' ' + (e instanceof Error) }")
                 .equals("Error true"));
     }
 
     @Test
-    public void writesArraysQuotingOnlyWhenNeeded() {
+    public void writesArraysQuotingWhenNeeded() {
         assertEquals("\"a,b\\n1,2\"", formatted("[['a', 'b'], [1, 2]]", null));
-        assertEquals("\"\\\"x,y\\\",\\\"say \\\"\\\"hi\\\"\\\"\\\",\\\"two\\nlines\\\", plain \"",
+        // Commons CSV also quotes a field with a leading or trailing space, so readers that trim keep it.
+        assertEquals("\"\\\"x,y\\\",\\\"say \\\"\\\"hi\\\"\\\"\\\",\\\"two\\nlines\\\",\\\" plain \\\"\"",
                 formatted("[['x,y', 'say \"hi\"', 'two\\nlines', ' plain ']]", null));
         assertEquals("\"a,,,true\"", formatted("[['a', null, undefined, true]]", null));
     }
