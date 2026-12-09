@@ -37,8 +37,8 @@ export default [
   },
 
   {
-    // Run by Rhino on the server alongside users' scripts: ES5 syntax, no browser, console, localStorage
-    // and fetch are ours to define, and Rhino provides Proxy and Promise.
+    // Run by Rhino on the server alongside users' scripts: ES5 syntax, no browser, console, localStorage,
+    // fetch and CSV are ours to define, and Rhino provides Proxy and Promise.
     name: 'app/rhino-scripts',
     files: ['src/main/resources/**/*.js'],
     languageOptions: {
@@ -48,6 +48,7 @@ export default [
         console: 'writable',
         localStorage: 'writable',
         fetch: 'writable',
+        CSV: 'writable',
         Promise: 'readonly',
         Proxy: 'readonly',
       },

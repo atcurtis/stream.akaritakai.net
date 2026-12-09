@@ -94,6 +94,13 @@
             <version>2.20.0</version>
         </dependency>
 
+        <!-- CSV.parse and CSV.stringify for scripts (see ScriptCsv). -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-csv</artifactId>
+            <version>1.14.1</version>
+        </dependency>
+
         <dependency>
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-s3</artifactId>
