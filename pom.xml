@@ -18,6 +18,7 @@
         <script.extension></script.extension>
         <rhino.version>24.1.1</rhino.version>
         <logback.version>1.6.8</logback.version>
+        <slf4j.version>2.0.20</slf4j.version>
     </properties>
 
     <dependencyManagement>
@@ -66,13 +67,13 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-            <version>2.0.20</version>
+            <version>${slf4j.version}</version>
         </dependency>
 
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>jul-to-slf4j</artifactId>
-            <version>2.0.20</version>
+            <version>${slf4j.version}</version>
         </dependency>
 
         <dependency>
