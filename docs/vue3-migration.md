@@ -125,6 +125,8 @@ users are `QuartzJobs.vue` (37 uses), `QuartzTriggerForm.vue` (36),
 
 ### B. `bootstrap-vue-next` with Bootstrap 5 (recommended end state)
 
+Being investigated in #290, on the branch `experiment/239-bootstrap-vue-next`.
+
 `bootstrap-vue-next` 1.4.2 is a stable release, actively maintained (released this
 month, about 100k downloads a week), with peer `vue ^3.5.13` and
 `bootstrap ^5.3.0`. It has every component the dashboard uses, including
@@ -165,6 +167,8 @@ filtering, busy state, modal focus handling and the confirm dialog ourselves:
 more code than option B for the same result. Not recommended.
 
 ### D. A different component library (for example PrimeVue or Vuetify)
+
+An alternative component library is being evaluated separately, outside this repository.
 
 Every dashboard template would be rewritten and the dashboard would look
 different. Nothing in the dashboard needs more than Bootstrap provides. Not
