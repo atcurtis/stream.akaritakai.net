@@ -17,7 +17,7 @@
         <vertx.version>5.0.12</vertx.version>
         <script.extension></script.extension>
         <rhino.version>24.1.1</rhino.version>
-        <logback.version>1.5.34</logback.version>
+        <logback.version>1.6.8</logback.version>
     </properties>
 
     <dependencyManagement>
@@ -66,13 +66,13 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-            <version>2.0.17</version>
+            <version>2.0.20</version>
         </dependency>
 
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>jul-to-slf4j</artifactId>
-            <version>2.0.17</version>
+            <version>2.0.20</version>
         </dependency>
 
         <dependency>
