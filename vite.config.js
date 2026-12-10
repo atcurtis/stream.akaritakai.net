@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { resolve } from 'path'
 import { defineConfig } from 'vite'
 import vitePluginFaviconsInject from 'vite-plugin-favicons-inject'
-import vue from '@vitejs/plugin-vue2'
+import vue from '@vitejs/plugin-vue'
 import { esbuildCommonjs } from '@originjs/vite-plugin-commonjs'
 import autoPreload from 'vite-plugin-auto-preload'
 //import vueDevTools from 'vite-plugin-vue-devtools'
@@ -17,7 +17,14 @@ export default defineConfig({
       display: 'minimal-ui',
       start_url: '/index.html'
     }),
-    vue(),
+    vue({
+      template: {
+        compilerOptions: {
+          // Vue 3 migration build (#239): compile templates in Vue 2 mode
+          compatConfig: { MODE: 2 }
+        }
+      }
+    }),
     autoPreload()
     //vueDevTools(),
   ],
@@ -55,6 +62,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      // Vue 3 migration build (#239): run Vue 2-style code on Vue 3
+      vue: '@vue/compat',
       '@': fileURLToPath(new URL('./src/main/javascript', import.meta.url))
     },
   },

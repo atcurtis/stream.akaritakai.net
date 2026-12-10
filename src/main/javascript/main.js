@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { createApp, defineAsyncComponent } from 'vue';
 import store from './store/index';
 import { EmojiConvertor } from 'emoji-js';
 import EmojiPicker from 'rm-emoji-picker';
@@ -9,10 +9,7 @@ import convsheet_apple from "./assets/sheet_apple_64.png";
 import convsheet_google from "./assets/sheet_google_64.png";
 import convsheet_twitter from "./assets/sheet_twitter_64.png";
 
-const App = () => import(
-  /* webpackPrefetch: true */
-  /* webpackChunkName: "root" */
-  './App.vue');
+const App = defineAsyncComponent(() => import('./App.vue'));
 
 var emoji = new EmojiConvertor();
 emoji.replace_mode = 'css';
@@ -78,11 +75,8 @@ var picker = picker = new EmojiPicker({
 });
 
 //console.log("window.myGlobalEmoji=" + emoji);
-Vue.prototype.$emoji = emoji;
-Vue.prototype.$emojipicker = picker;
-
-new Vue({
-  el: '#app',
-  store,
-  render: h => h(App)
-});
+const app = createApp(App);
+app.config.globalProperties.$emoji = emoji;
+app.config.globalProperties.$emojipicker = picker;
+app.use(store);
+app.mount('#app');

@@ -50,7 +50,7 @@
   import 'brace/mode/javascript';
   import 'brace/theme/monokai';
   import 'brace/snippets/javascript';
-  import LogViewer from '@femessage/log-viewer'
+  import LogViewer from './LogView.vue'
 
   export default {
     name: 'script-editor',

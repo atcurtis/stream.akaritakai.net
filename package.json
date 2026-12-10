@@ -11,7 +11,7 @@
     "lint": "eslint . --fix"
   },
   "dependencies": {
-    "@femessage/log-viewer": "^1.5.0",
+    "@vue/compat": "^3.5.47",
     "axios": "^1.20.0",
     "bootstrap": "^4.6.2",
     "bootstrap-vue": "^2.23.1",
@@ -22,18 +22,17 @@
     "js-tabs": "^1.0.1",
     "luxon": "^3.5.0",
     "rm-emoji-picker": "^1.0.0",
-    "simplebar-vue": "^2.4.0",
     "video.js": "^8.21.0",
-    "vue": "^2.7.16",
+    "vue": "^3.5.47",
     "vue2-code-editor": "^0.0.6",
-    "vuex": "^3.2.0",
+    "vuex": "^4.1.0",
     "vuex-persistedstate": "^4.1.0",
     "vuex-shared-mutations": "^1.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",
     "@originjs/vite-plugin-commonjs": "^1.0.3",
-    "@vitejs/plugin-vue2": "^2.3.4",
+    "@vitejs/plugin-vue": "^6.1.1",
     "@web/test-runner": "^1.0.1",
     "eslint": "^9.19.0",
     "eslint-plugin-vue": "^10.13.0",
@@ -43,5 +42,10 @@
     "vite-plugin-auto-preload": "^0.1.1",
     "vite-plugin-favicons-inject": "^2.2.0",
     "vue-eslint-parser": "^10.4.2"
+  },
+  "overrides": {
+    "portal-vue": {
+      "vue": "$vue"
+    }
   }
 }

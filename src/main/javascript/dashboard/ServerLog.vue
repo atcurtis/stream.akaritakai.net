@@ -8,7 +8,7 @@
 <script>
   import {mapGetters, mapState} from 'vuex';
   import axios from 'axios';
-  import LogViewer from '@femessage/log-viewer'
+  import LogViewer from './LogView.vue'
 
   export default {
     name: 'server-log',
