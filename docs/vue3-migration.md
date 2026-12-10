@@ -70,10 +70,15 @@ warnings:
 - The 43 JavaScript tests pass. ESLint reports the same 38 errors as `master`
   (all pre-existing).
 
-**Not covered**: live playback (`StreamVideo.vue`, video.js and hls.js), because
-the smoke server had no stream to play. These are framework-independent
-libraries driven from ordinary component code, so the risk is low, but a real
-stream should be played before anything is merged.
+- **Live playback** (`StreamVideo.vue`, video.js and hls.js), on the Vite 8
+  production build, with a short local test clip (an 11-second, three-rendition
+  HLS stream). The viewer was open before the stream started and picked it up on
+  its own. The video played at 1080p through hls.js, the control bar showed the
+  title and `0:03 / 0:11` (`videojs.time.formatTime`), and mute and unmute worked.
+  When the clip ended, the viewer went back to "Waiting for the stream to go
+  live", so the player teardown in `beforeDestroy` runs under the migration build.
+  No console errors. (The player mutes itself when the browser blocks autoplay, as
+  on `master`.)
 
 ## Dependency inventory
 
@@ -203,7 +208,7 @@ warning on the dashboard comes from `bootstrap-vue`'s own internals.
 1. **Vue 3 and Vite 8 on the migration build.** The two commits on this branch,
    plus: the mechanical fixes above, a replacement for `vuex-shared-mutations`
    (removing `inconsistentCjsInterop`), and virtual scrolling or a line cap in
-   `LogView.vue`. Check a live stream before merging. This lifts the Vite ceiling.
+   `LogView.vue`. This lifts the Vite ceiling.
 2. **Dashboard to `bootstrap-vue-next` and Bootstrap 5** (option B), in one
    change covering the 11 dashboard files.
 3. **Replace `vue2-code-editor`**, then remove `@vue/compat`, the `vue` alias, the
