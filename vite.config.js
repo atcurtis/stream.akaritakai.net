@@ -60,6 +60,20 @@ export default defineConfig({
       }
     }
   },
+  legacy: {
+    // Vite 8 changed CommonJS default-import interop. vuex-shared-mutations is a CommonJS
+    // bundle, and the dashboard store imports both its default and a named export,
+    // which under the new rules gives the module object instead of the function.
+    // Restores the Vite 7 behaviour until that package is replaced.
+    inconsistentCjsInterop: true
+  },
+  css: {
+    lightningcss: {
+      // Vite 8 minifies CSS with LightningCSS, which rejects the old IE star hacks
+      // (*display) in emoji-js and rm-emoji-picker; drop them instead of failing.
+      errorRecovery: true
+    }
+  },
   resolve: {
     alias: {
       // Vue 3 migration build (#239): run Vue 2-style code on Vue 3
