@@ -20,6 +20,7 @@ public class BuiltInJobsTest {
             "ChatSend", new String[]{"ChatMessageType", "nickname", "message"},
             "StreamPlay", new String[]{"streamName", "seekTime", "delay", "startAt"},
             "StreamStop", new String[]{},
+            "StreamPrefetch", new String[]{"streamName", "seekTime"},
             "SetVariables", new String[]{"__delete__"},
             "Script", new String[]{"scriptName", "scriptGroup"},
             "DoesNothing", new String[]{});

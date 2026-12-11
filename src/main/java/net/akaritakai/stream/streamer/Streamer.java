@@ -73,6 +73,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   public static void register(Vertx vertx, RouterHelper router, CheckAuth auth, ObjectName streamerName) {
     router.registerGetHandler("/stream/status", new StreamStatusHandler(vertx));
     router.registerPostApiHandler("/stream/start", new StartCommandHandler(auth, vertx));
+    router.registerPostApiHandler("/stream/prefetch", new PrefetchCommandHandler(auth, vertx));
     router.registerPostApiHandler("/stream/stop", new StopCommandHandler(auth, vertx));
     router.registerPostApiHandler("/stream/pause", new PauseCommandHandler(auth, vertx));
     router.registerPostApiHandler("/stream/resume", new ResumeCommandHandler(auth, vertx));

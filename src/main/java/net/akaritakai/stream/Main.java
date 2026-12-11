@@ -93,7 +93,7 @@ public class Main {
 
     private enum Command {
         RUN,
-        STREAM_START, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
+        STREAM_START, STREAM_PREFETCH, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
         CHAT_CLEAR, CHAT_ENABLE, CHAT_DISABLE, CHAT_WRITE, CHAT_CMD, CHAT_SETEMOJI,
         HEALTH,
         TIME,
@@ -192,6 +192,11 @@ public class Main {
         p.addArgument("--delay").dest("delay").type(Duration.class);
         p.addArgument("--seekTime").dest("seekTime").type(Duration.class);
         p.addArgument("--startAt").dest("startAt").type(Instant.class);
+        p.addArgument("video-name").dest("video");
+
+        p = stream.addParser("prefetch").setDefault("command", Command.STREAM_PREFETCH)
+                .description("Fetch a stream's opening segments to seed the proxy cache before it starts");
+        p.addArgument("--seekTime").dest("seekTime").type(Duration.class);
         p.addArgument("video-name").dest("video");
 
         stream.addParser("stop").setDefault("command", Command.STREAM_STOP)
