@@ -1,6 +1,7 @@
 package net.akaritakai.stream.scheduling;
 
 import net.akaritakai.stream.UnitTests;
+import net.akaritakai.stream.models.stream.request.StreamPrefetchRequest;
 import net.akaritakai.stream.models.stream.request.StreamResumeRequest;
 import net.akaritakai.stream.models.stream.request.StreamStartRequest;
 import net.akaritakai.stream.scheduling.jobs.StreamStopJob;
@@ -37,6 +38,7 @@ public class StreamJobsTest {
         @Override public void resumeStream(StreamResumeRequest request) { }
         @Override public void pauseStream() { }
         @Override public void startStream(StreamStartRequest request) { }
+        @Override public void prefetchStream(StreamPrefetchRequest request) { }
         @Override public List<String> listStreams(String filter) { return List.of(); }
         @Override public String getStatus() { return ""; }
         @Override public boolean isLive() { return false; }

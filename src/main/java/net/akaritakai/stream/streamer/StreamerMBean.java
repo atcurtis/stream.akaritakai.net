@@ -1,6 +1,7 @@
 package net.akaritakai.stream.streamer;
 
 import net.akaritakai.stream.models.stream.request.StreamResumeRequest;
+import net.akaritakai.stream.models.stream.request.StreamPrefetchRequest;
 import net.akaritakai.stream.models.stream.request.StreamStartRequest;
 import net.akaritakai.stream.scheduling.SchedulerAttribute;
 
@@ -22,11 +23,21 @@ public interface StreamerMBean extends NotificationEmitter {
         return StreamStartRequest.builder();
     }
 
+    default StreamPrefetchRequest.StreamPrefetchRequestBuilder streamPrefetchRequestBuilder() {
+        return StreamPrefetchRequest.builder();
+    }
+
     String getState();
     void stopStream();
     void resumeStream(@Nonnull StreamResumeRequest streamResumeRequest);
     void pauseStream();
     void startStream(@Nonnull StreamStartRequest streamStartRequest);
+
+    /**
+     * Fetches the opening segments of a stream, from its seek time, to seed the proxy cache before it starts.
+     * Works whatever is playing. Returns once the playlists are loaded; the segments are fetched in the background.
+     */
+    void prefetchStream(@Nonnull StreamPrefetchRequest streamPrefetchRequest);
     List<String> listStreams(String filter);
     String getStatus();
     boolean isLive();
