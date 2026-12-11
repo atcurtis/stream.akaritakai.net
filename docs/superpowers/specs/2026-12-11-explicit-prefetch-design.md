@@ -27,7 +27,7 @@ The prefetch seeds the Squid proxy cache with a stream's opening segments. For a
   - `streamer.prefetchStream(...)` from scripts.
   - A `StreamPrefetch` scheduler job, with job data `streamName` and `seekTime`.
 - **Fix:** the admin CLI's `stream start` and `stream resume` send `opt.delay` as the seek time.
-- **Version:** 0.6.1 → 0.7.0.
+- **Version:** 0.6.1 → 0.6.2, a patch bump: this improves the existing prefetch rather than adding a feature.
 
 ## Left to the builder
 
