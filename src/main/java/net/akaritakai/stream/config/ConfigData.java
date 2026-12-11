@@ -3,6 +3,7 @@ package net.akaritakai.stream.config;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import lombok.Builder;
+import lombok.ToString;
 import lombok.Value;
 
 import java.util.Map;
@@ -13,18 +14,22 @@ import java.util.Map;
 @JsonDeserialize(builder = ConfigData.ConfigDataBuilder.class)
 public class ConfigData {
   boolean development;
+  @ToString.Exclude
   String apiKey;
   String livePlaylistUrl;
   int port;
   int sslPort;
   String bind;
 
+  @ToString.Exclude
   String discordToken;
 
   // Production mode S3 client settings (where to fetch metadata/media)
   boolean awsDirectory;
   String awsRegion;
+  @ToString.Exclude
   String awsAccessKey;
+  @ToString.Exclude
   String awsSecretKey;
   String awsBucketName;
 
@@ -48,6 +53,7 @@ public class ConfigData {
   ScriptFetchConfig scriptFetch;
 
   // Discord webhook scripts' discord.post sends to; missing means posts are only logged. Secret: never log it
+  @ToString.Exclude
   String discordWebhookUrl;
 
   @JsonPOJOBuilder(withPrefix = "")
