@@ -12,6 +12,7 @@
 
   export default {
     name: 'server-log',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     components: {
       'log-viewer': LogViewer
     },

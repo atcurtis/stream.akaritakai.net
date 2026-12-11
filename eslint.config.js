@@ -24,6 +24,16 @@ export default [
   ...pluginVue.configs['flat/vue2-essential'],
 
   {
+    // The dashboard runs bootstrap-vue-next, a Vue 3 library, and binds its models with Vue 3's
+    // v-model:prop (#290). Drop this once the config moves to flat/essential (#239).
+    name: 'app/vue3-v-model-arguments',
+    files: ['src/main/javascript/dashboard/**/*.vue'],
+    rules: {
+      'vue/no-v-model-argument': 'off',
+    },
+  },
+
+  {
     name: 'app/browser-globals',
     files: ['src/**/*.{js,mjs,jsx,vue}'],
     languageOptions: {

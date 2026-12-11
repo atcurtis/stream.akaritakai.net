@@ -1,33 +1,34 @@
 <template>
-  <div class="text-left">
+  <div class="text-start">
     <div class="d-flex mb-2">
-      <b-button variant="outline-secondary" class="mr-2" @click="refresh()">Refresh</b-button>
+      <b-button variant="outline-secondary" class="me-2" @click="refresh()">Refresh</b-button>
       <b-button variant="primary" @click="openForm()">New trigger</b-button>
     </div>
     <b-table small striped hover head-variant="light" :fields="fields" :items="triggers" :busy="loading"
-             show-empty empty-text="No triggers" primary-key="id">
+             show-empty empty-text="No triggers" primary-key="id"
+             v-model:expanded-items="expanded">
       <template #cell(trigger)="data">
-        <b-link @click="data.toggleDetails">{{ keyText(data.item.key) }}</b-link>
+        <b-link @click="data.toggleExpansion">{{ keyText(data.item.key) }}</b-link>
       </template>
       <template #cell(job)="data">{{ keyText(data.item.job) }}</template>
       <template #cell(schedule)="data">{{ describeSchedule(data.item) }}</template>
       <template #cell(nextFireTime)="data">{{ formatLocal(data.value) }}</template>
       <template #cell(state)="data">
         <b-badge :variant="stateVariant(data.value)">{{ data.value }}</b-badge>
-        <b-badge v-if="data.item.running && data.value !== 'RUNNING'" variant="info" class="ml-1">running</b-badge>
+        <b-badge v-if="data.item.running && data.value !== 'RUNNING'" variant="info" class="ms-1">running</b-badge>
       </template>
       <template #cell(actions)="data">
-        <b-button v-if="data.item.state === 'NORMAL'" size="sm" variant="outline-secondary" class="mr-1"
+        <b-button v-if="data.item.state === 'NORMAL'" size="sm" variant="outline-secondary" class="me-1"
                   @click="act('/quartz/trigger/pause', data.item, 'Paused')">Pause</b-button>
-        <b-button v-if="data.item.state === 'PAUSED'" size="sm" variant="outline-success" class="mr-1"
+        <b-button v-if="data.item.state === 'PAUSED'" size="sm" variant="outline-success" class="me-1"
                   @click="act('/quartz/trigger/resume', data.item, 'Resumed')">Resume</b-button>
-        <b-button v-if="data.item.state === 'ERROR'" size="sm" variant="outline-warning" class="mr-1"
+        <b-button v-if="data.item.state === 'ERROR'" size="sm" variant="outline-warning" class="me-1"
                   @click="reset(data.item)">Reset</b-button>
-        <b-button v-if="data.item.canInterrupt" size="sm" variant="outline-warning" class="mr-1"
+        <b-button v-if="data.item.canInterrupt" size="sm" variant="outline-warning" class="me-1"
                   @click="interrupt(data.item)">Interrupt</b-button>
         <b-button v-if="data.item.canDelete" size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
-      <template #row-details="data">
+      <template #row-expansion="data">
         <dl class="row mb-0 small">
           <dt class="col-sm-2">Description</dt><dd class="col-sm-10">{{ data.item.description || '—' }}</dd>
           <dt class="col-sm-2">Job data</dt>
@@ -49,17 +50,24 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {describeSchedule, formatLocal, triggerRows, keepExpanded} from './scheduling/schedule.js';
+  import {describeSchedule, formatLocal, triggerRows} from './scheduling/schedule.js';
   import {followSchedulerEvents} from './scheduling/events.js';
+  import {useConfirm} from './confirm.js';
   import QuartzTriggerForm from './QuartzTriggerForm.vue';
   import QuartzHistory from './QuartzHistory.vue';
 
   export default {
     name: 'quartz-triggers',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     components: {QuartzTriggerForm, QuartzHistory},
+    setup() {
+      // replaces this.$bvModal.msgBoxConfirm (#290)
+      return {confirm: useConfirm()};
+    },
     data() {
       return {
         triggers: [],
+        expanded: [], // ids of the triggers whose details are open
         jobs: [],
         loading: false,
         stopEvents: null,
@@ -105,7 +113,7 @@
             const rows = triggerRows(triggerData.triggers || [], current.jobs, jobData.jobs)
               .map(t => ({...t, id: this.keyText(t.key)}))
               .sort((a, b) => (a.nextFireTime || Infinity) - (b.nextFireTime || Infinity));
-            this.triggers = keepExpanded(this.triggers, rows);
+            this.triggers = rows; // expanded rows are kept by id in `expanded`
             this.jobs = (jobData.jobs || []).sort((a, b) => this.keyText(a.key).localeCompare(this.keyText(b.key)));
           })
           .catch(error => {
@@ -145,7 +153,7 @@
           .finally(() => this.refresh());
       },
       remove(trigger) {
-        this.$bvModal.msgBoxConfirm(`Delete trigger ${trigger.key.name}?`, {okVariant: 'danger', okTitle: 'Delete'})
+        this.confirm(`Delete trigger ${trigger.key.name}?`, {okVariant: 'danger', okTitle: 'Delete'})
           .then(confirmed => confirmed && this.act('/quartz/trigger/delete', trigger, 'Deleted'));
       },
     },

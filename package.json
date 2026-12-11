@@ -13,8 +13,8 @@
   "dependencies": {
     "@vue/compat": "^3.5.47",
     "axios": "^1.20.0",
-    "bootstrap": "^4.6.2",
-    "bootstrap-vue": "^2.23.1",
+    "bootstrap": "^5.3.9",
+    "bootstrap-vue-next": "^1.4.2",
     "brace": "^0.11.1",
     "emoji-js": "^3.8.1",
     "emoticon": "^4.1.0",
@@ -42,10 +42,5 @@
     "vite-plugin-auto-preload": "^0.1.1",
     "vite-plugin-favicons-inject": "^2.2.0",
     "vue-eslint-parser": "^10.4.2"
-  },
-  "overrides": {
-    "portal-vue": {
-      "vue": "$vue"
-    }
   }
 }

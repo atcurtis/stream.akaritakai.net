@@ -8,13 +8,13 @@
       <br>
       <b-table class="scroll-x max50wt" small head-variant="light"
            id="emoji-entries" ref="emojiEntries"
-           :busy.sync="updating"
+           v-model:busy="updating"
            primary-key="name"
            :fields="fields"
            select-mode="single"
-           :items="provideEmojiEntries"
+           :provider="provideEmojiEntries"
            responsive="sm" selectable
-           @row-selected="onRowSelected">
+           @row-clicked="onRowClicked">
         <template #table-busy>
           <div class="text-center text-danger my-2">
             <strong>Please wait...</strong>
@@ -60,6 +60,7 @@
 
   export default {
     name: 'emoji-tool',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     data () {
       return {
         inProgress: false,
@@ -89,12 +90,10 @@
       }
     },
     methods: {
-      onRowSelected(items) {
-        this.selected = items;
-        if (items.length == 1) {
-          let entry = items[0];
-          [ this.emojiName, this.emojiUrl ] = [ entry.name, entry.url ]
-        }
+      onRowClicked({item: entry}) {
+        // bootstrap-vue-next's row-selected gives the row's primary key, not the row, so use the click
+        this.selected = [entry];
+        [ this.emojiName, this.emojiUrl ] = [ entry.name, entry.url ]
       },
       provideEmojiEntries(ctx) {
         return axios.post('/chat/emojis', {

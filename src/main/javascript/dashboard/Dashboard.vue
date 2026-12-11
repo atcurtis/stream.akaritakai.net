@@ -1,4 +1,5 @@
 <template>
+  <b-app>
   <div class="container-fluid">
     <div class="row">
       <div class="col text-center">
@@ -33,17 +34,17 @@
             <emoji-tool v-on:showResult="showResult"/>
           </b-tab>
           <b-tab title="Scheduling">
-            <b-tabs v-model="schedulingTab">
+            <b-tabs v-model:index="schedulingTab">
               <b-tab title="Status">
                 <quartz-status/>
               </b-tab>
-              <b-tab title="Variables" lazy>
+              <b-tab title="Variables" lazy unmount-lazy>
                 <quartz-variables v-on:showResult="showResult"/>
               </b-tab>
-              <b-tab title="Jobs" lazy>
+              <b-tab title="Jobs" lazy unmount-lazy>
                 <quartz-jobs v-on:showResult="showResult"/>
               </b-tab>
-              <b-tab title="Triggers" lazy>
+              <b-tab title="Triggers" lazy unmount-lazy>
                 <quartz-triggers v-on:showResult="showResult"/>
               </b-tab>
             </b-tabs>
@@ -68,12 +69,11 @@
       </div>
     </div>
   </div>
+  </b-app>
 </template>
 
 <script>
-  import Vue from 'vue';
   import {mapState} from 'vuex';
-  import {BootstrapVue, AlertPlugin} from 'bootstrap-vue';
 
   const StreamControl = () => import(
     /* webpackChunkName: "streamControl" */
@@ -130,11 +130,9 @@
     /* webpackPrefetch: true */
     './ServerLog.vue');
 
-  Vue.use(BootstrapVue);
-  Vue.use(AlertPlugin);
-
   export default {
     name: 'stream-dashboard',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     components: {
       StreamControl,
       StreamStatus,
@@ -230,16 +228,25 @@
 </script>
 
 <style lang="scss">
-  @import 'bootstrap/scss/bootstrap';
-  @import 'bootstrap-vue/src/index.scss';
+  // Bootstrap 5 and bootstrap-vue-next CSS are imported in dashboard.js (#290).
+  // Bootstrap 5 dropped .form-group, and BFormGroup has no margin: keep Bootstrap 4's 1rem for both.
+  .b-form-group {
+    margin-bottom: 1rem;
+  }
+  // Bootstrap 5's .form-text is no longer a block, so a description would sit beside the field.
+  .b-form-group .form-text {
+    display: block;
+  }
   .form-group {
+    margin-bottom: 1rem;
     text-align: left !important;
     white-space: nowrap;
   }
   .form-control {
     display: inline-block;
   }
-  .form-label {
+  // Only our own inline labels: Bootstrap 5 (and BFormGroup) also use .form-label.
+  .form-group > .form-label {
     display: inline-block;
     test-alight: right;
     width: 80pt;

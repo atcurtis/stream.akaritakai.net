@@ -1,19 +1,19 @@
 <template>
-  <div class="text-left">
+  <div class="text-start">
     <div class="d-flex mb-2">
-      <b-form-input v-model="filter" placeholder="Filter by name" class="mr-2" style="max-width: 20rem"/>
-      <b-button variant="outline-secondary" class="mr-2" @click="refresh">Refresh</b-button>
+      <b-form-input v-model="filter" placeholder="Filter by name" class="me-2" style="max-width: 20rem"/>
+      <b-button variant="outline-secondary" class="me-2" @click="refresh">Refresh</b-button>
       <b-button variant="primary" @click="openAdd">Add</b-button>
     </div>
     <b-table small striped hover head-variant="light" primary-key="name"
-             :fields="fields" :items="variables" :filter="filter" :filter-included-fields="['name']"
+             :fields="fields" :items="variables" :filter="filter" :filterable="['name']"
              :busy="loading" show-empty empty-text="No variables">
       <template #cell(value)="data">
         <span class="monospace variable-value">{{ data.value }}</span>
-        <b-badge v-if="!data.item.editable" variant="secondary" class="ml-1">read-only</b-badge>
+        <b-badge v-if="!data.item.editable" variant="secondary" class="ms-1">read-only</b-badge>
       </template>
       <template #cell(actions)="data">
-        <b-button v-if="data.item.editable" size="sm" variant="outline-primary" class="mr-1"
+        <b-button v-if="data.item.editable" size="sm" variant="outline-primary" class="me-1"
                   @click="openEdit(data.item)">Edit</b-button>
         <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
@@ -42,9 +42,15 @@
 <script>
   import {post, errorMessage} from './scheduling/api.js';
   import {validateVariable, VARIABLE_TYPES} from './scheduling/variables.js';
+  import {useConfirm} from './confirm.js';
 
   export default {
     name: 'quartz-variables',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
+    setup() {
+      // replaces this.$bvModal.msgBoxConfirm (#290)
+      return {confirm: useConfirm()};
+    },
     data() {
       return {
         variables: [],
@@ -106,7 +112,7 @@
           .finally(() => this.refresh());
       },
       remove(item) {
-        this.$bvModal.msgBoxConfirm(`Delete variable ${item.name}?`, {okVariant: 'danger', okTitle: 'Delete'})
+        this.confirm(`Delete variable ${item.name}?`, {okVariant: 'danger', okTitle: 'Delete'})
           .then(confirmed => {
             if (!confirmed) {
               return;

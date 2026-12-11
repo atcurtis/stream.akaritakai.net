@@ -1,8 +1,8 @@
 <template>
-  <div class="text-left">
+  <div class="text-start">
     <div class="d-flex mb-2">
-      <b-button variant="outline-secondary" class="mr-2" @click="refresh()">Refresh</b-button>
-      <b-button variant="primary" class="mr-2" @click="openScriptJob">New script job</b-button>
+      <b-button variant="outline-secondary" class="me-2" @click="refresh()">Refresh</b-button>
+      <b-button variant="primary" class="me-2" @click="openScriptJob">New script job</b-button>
       <b-button variant="outline-primary" @click="openAdvanced">New job (advanced)</b-button>
     </div>
     <b-table small striped hover head-variant="light" :fields="fields" :items="jobs" :busy="loading"
@@ -16,12 +16,12 @@
         <b-badge v-if="data.item.running" variant="info">running</b-badge>
       </template>
       <template #cell(actions)="data">
-        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run</b-button>
-        <b-button size="sm" variant="outline-secondary" class="mr-1"
+        <b-button size="sm" variant="outline-primary" class="me-1" @click="openRun(data.item)">Run</b-button>
+        <b-button size="sm" variant="outline-secondary" class="me-1"
                   @click="act('/quartz/job/pause', data.item, 'Paused')">Pause</b-button>
-        <b-button size="sm" variant="outline-success" class="mr-1"
+        <b-button size="sm" variant="outline-success" class="me-1"
                   @click="act('/quartz/job/resume', data.item, 'Resumed')">Resume</b-button>
-        <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
+        <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="me-1"
                   @click="interrupt(data.item)">Interrupt</b-button>
         <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
@@ -30,8 +30,8 @@
     <b-modal ref="run" :title="`Run ${runJob ? runJob.id : ''} now`" ok-title="Run" @ok="run">
       <p class="small text-muted">Optional job data for this run.</p>
       <div v-for="(row, index) in runData" :key="index" class="d-flex mb-1">
-        <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-        <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+        <b-form-input v-model="row.key" placeholder="key" class="me-1"/>
+        <b-form-input v-model="row.value" placeholder="value" class="me-1"/>
         <b-button variant="outline-danger" @click="runData.splice(index, 1)">✕</b-button>
       </div>
       <b-button size="sm" variant="outline-secondary" @click="runData.push({key: '', value: ''})">Add</b-button>
@@ -57,8 +57,8 @@
       <b-form-checkbox v-model="advanced.durable" class="mb-2">Durable (keep the job when it has no triggers)</b-form-checkbox>
       <b-form-group label="Job data">
         <div v-for="(row, index) in advanced.data" :key="index" class="d-flex mb-1">
-          <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-          <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+          <b-form-input v-model="row.key" placeholder="key" class="me-1"/>
+          <b-form-input v-model="row.value" placeholder="value" class="me-1"/>
           <b-button variant="outline-danger" @click="advanced.data.splice(index, 1)">✕</b-button>
         </div>
         <b-button size="sm" variant="outline-secondary" @click="advanced.data.push({key: '', value: ''})">Add</b-button>
@@ -70,6 +70,7 @@
 <script>
   import {post, errorMessage} from './scheduling/api.js';
   import {followSchedulerEvents} from './scheduling/events.js';
+  import {useConfirm} from './confirm.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
   const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'StreamPlay', 'StreamStop', 'SetVariables'];
@@ -92,6 +93,11 @@
 
   export default {
     name: 'quartz-jobs',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
+    setup() {
+      // replaces this.$bvModal.msgBoxConfirm (#290)
+      return {confirm: useConfirm()};
+    },
     data() {
       return {
         jobs: [],
@@ -173,7 +179,7 @@
         const builtIn = (job.key.group || 'DEFAULT') === 'DEFAULT' && BUILT_IN_JOBS.includes(job.key.name);
         const message = `Delete job ${job.id} and all its triggers?`
           + (builtIn ? ' It is a built-in job and will be re-created when the server restarts.' : '');
-        this.$bvModal.msgBoxConfirm(message, {okVariant: 'danger', okTitle: 'Delete'})
+        this.confirm(message, {okVariant: 'danger', okTitle: 'Delete'})
           .then(confirmed => confirmed && this.act('/quartz/job/delete', job, 'Deleted'));
       },
       openRun(job) {

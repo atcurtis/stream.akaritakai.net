@@ -14,6 +14,7 @@
   // scrolling (for example vue-virtual-scroller) before this replaces the old viewer.
   export default {
     name: 'log-view',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     props: {
       log: { type: String, default: '' }
     },

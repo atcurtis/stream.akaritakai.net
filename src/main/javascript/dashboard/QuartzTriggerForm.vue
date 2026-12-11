@@ -52,8 +52,8 @@
     <b-form-group label="Job data" :description="isSetVariables
         ? 'Each row sets a variable when the trigger fires. Use __delete__ as the value to remove one.' : ''">
       <div v-for="(row, index) in form.data" :key="index" class="d-flex mb-1">
-        <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-        <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+        <b-form-input v-model="row.key" placeholder="key" class="me-1"/>
+        <b-form-input v-model="row.value" placeholder="value" class="me-1"/>
         <b-button variant="outline-danger" @click="form.data.splice(index, 1)">✕</b-button>
       </div>
       <b-button size="sm" variant="outline-secondary" @click="form.data.push({key: '', value: ''})">Add</b-button>
@@ -82,6 +82,7 @@
 
   export default {
     name: 'quartz-trigger-form',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     props: {
       jobs: {type: Array, default: () => []},
       triggers: {type: Array, default: () => []},

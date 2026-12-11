@@ -21,6 +21,7 @@
   import {mapGetters, mapState} from 'vuex';
   export default {
     name: 'chat-log',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     data () {
       return {
         messages: this.orderedMessageList(),

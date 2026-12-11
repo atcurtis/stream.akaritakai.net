@@ -8,13 +8,13 @@
       <br>
       <b-table class="scroll-x max50wt" small head-variant="light"
            id="stream-entries" ref="streamEntries"
-           :busy.sync="form.selection.inProgress"
+           v-model:busy="form.selection.inProgress"
            primary-key="name"
            :fields="form.selection.fields"
            select-mode="single"
-           :items="provideStreamEntries"
+           :provider="provideStreamEntries"
            responsive="sm" selectable
-           @row-selected="onRowSelected">
+           @row-clicked="onRowClicked">
         <template #table-busy>
           <div class="text-center text-danger my-2">
             <strong>Please wait...</strong>
@@ -135,6 +135,7 @@
 
   export default {
     name: 'stream-status',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     data () {
       return {
         form: {
@@ -333,12 +334,10 @@
           this.form.stop.inProgress = false;
         })
       },
-      onRowSelected(items) {
-        this.form.selection.selected = items;
-        if (items.length == 1) {
-          let entry = items[0];
-          [ this.form.start.name ] = [ entry.name ]
-        }
+      onRowClicked({item: entry}) {
+        // bootstrap-vue-next's row-selected gives the row's primary key, not the row, so use the click
+        this.form.selection.selected = [entry];
+        [ this.form.start.name ] = [ entry.name ]
       },
       provideStreamEntries(ctx) {
         return axios.post('/stream/dir', {

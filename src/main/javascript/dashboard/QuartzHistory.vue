@@ -1,7 +1,7 @@
 <template>
-  <div class="text-left mt-4">
+  <div class="text-start mt-4">
     <div class="d-flex align-items-center mb-2">
-      <h5 class="mb-0 mr-3">Recent firings</h5>
+      <h5 class="mb-0 me-3">Recent firings</h5>
       <b-button size="sm" variant="outline-secondary" @click="refresh()">Refresh</b-button>
     </div>
     <b-table small striped head-variant="light" :fields="fields" :items="events" :busy="loading"
@@ -24,6 +24,7 @@
 
   export default {
     name: 'quartz-history',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     data() {
       return {
         events: [],

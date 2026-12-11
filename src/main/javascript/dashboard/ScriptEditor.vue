@@ -1,13 +1,13 @@
 <template>
   <b-form v-if="!needApiKey" @submit.stop.prevent="alwaysTrue"><div class="form-group">
     <div class="d-flex mb-2 align-items-center">
-      <b-form-input v-model="group" placeholder="Group (DEFAULT)" class="mr-1" style="max-width: 12rem"/>
-      <b-form-input v-model="name" placeholder="Script name" class="mr-2" style="max-width: 16rem"/>
-      <b-button variant="primary" class="mr-1" @click="doSave">Save</b-button>
-      <b-form-select v-model="loadChoice" :options="scriptOptions" class="mr-1" style="max-width: 20rem"
-                     @change="doLoad"/>
-      <b-button variant="outline-secondary" class="mr-1" @click="refreshScripts">↻</b-button>
-      <b-button variant="outline-danger" class="mr-1" @click="doDelete" :disabled="!name">Delete</b-button>
+      <b-form-input v-model="group" placeholder="Group (DEFAULT)" class="me-1" style="max-width: 12rem"/>
+      <b-form-input v-model="name" placeholder="Script name" class="me-2" style="max-width: 16rem"/>
+      <b-button variant="primary" class="me-1" @click="doSave">Save</b-button>
+      <b-form-select v-model="loadChoice" :options="scriptOptions" class="me-1" style="max-width: 20rem"
+                     @update:model-value="doLoad"/>
+      <b-button variant="outline-secondary" class="me-1" @click="refreshScripts">↻</b-button>
+      <b-button variant="outline-danger" class="me-1" @click="doDelete" :disabled="!name">Delete</b-button>
       <b-button variant="outline-secondary" @click="doNew">New</b-button>
     </div>
     <VueCodeEditor
@@ -51,12 +51,18 @@
   import 'brace/theme/monokai';
   import 'brace/snippets/javascript';
   import LogViewer from './LogView.vue'
+  import {useConfirm} from './confirm.js';
 
   export default {
     name: 'script-editor',
+    compatConfig: {MODE: 2}, // Vue 2 behaviour for our own code; the dashboard defaults to Vue 3 (#290)
     components: {
-      VueCodeEditor,
+      VueCodeEditor: {...VueCodeEditor, compatConfig: {MODE: 2}}, // a Vue 2 component (value/input, Vue 2 render)
       'output-viewer': LogViewer,
+    },
+    setup() {
+      // replaces this.$bvModal.msgBoxConfirm (#290)
+      return {confirm: useConfirm()};
     },
     data () {
       return {
@@ -148,7 +154,7 @@
         if (this.content === this.savedContent) {
           return Promise.resolve(true);
         }
-        return this.$bvModal.msgBoxConfirm('Discard unsaved changes to the script in the editor?',
+        return this.confirm('Discard unsaved changes to the script in the editor?',
           {okVariant: 'danger', okTitle: 'Discard'});
       },
       doSave() {
@@ -158,7 +164,7 @@
           return;
         }
         const confirm = overwritesOtherScript(key, this.loadedKey, this.scripts)
-          ? this.$bvModal.msgBoxConfirm(`Replace the saved script ${key.group}.${key.name}?`,
+          ? this.confirm(`Replace the saved script ${key.group}.${key.name}?`,
             {okVariant: 'danger', okTitle: 'Replace'})
           : Promise.resolve(true);
         return confirm.then(confirmed => {
@@ -199,7 +205,7 @@
       },
       doDelete() {
         const key = this.scriptKey();
-        this.$bvModal.msgBoxConfirm(`Delete saved script ${key.group}.${key.name}?`,
+        this.confirm(`Delete saved script ${key.group}.${key.name}?`,
           {okVariant: 'danger', okTitle: 'Delete'})
           .then(confirmed => {
             if (!confirmed) {
