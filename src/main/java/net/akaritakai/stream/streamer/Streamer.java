@@ -104,7 +104,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
     StreamMetadata metadata = join(_client.getMetadata(request.getName()));
 
     if (_prefetcher != null) {
-      _prefetcher.prefetch(metadata.getPlaylist());
+      _prefetcher.prefetch(metadata.getPlaylist(), null);
     }
 
     // Use the request provided delay or none at all
