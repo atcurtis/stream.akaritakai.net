@@ -3,6 +3,7 @@ package net.akaritakai.stream.config;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import lombok.Builder;
+import lombok.ToString;
 import lombok.Value;
 
 import java.util.Map;
