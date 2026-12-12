@@ -54,9 +54,12 @@ public class ScriptManager implements ScriptManagerMBean {
             + "  catch (e) { return text(value); }\n"
             + "})(" + RESULT_BINDING + ")";
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
-    /** Run before each script to give it the standard console and localStorage; see the files. */
+    /**
+     * Run before each script to give it the standard console and localStorage, fetch, CSV, and string helpers
+     * (stripArticles, parseTitleNumber); see the files.
+     */
     private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"),
-            readResource("fetch.js"), readResource("csv.js"));
+            readResource("fetch.js"), readResource("csv.js"), readResource("stringutils.js"));
 
     /**
      * Only a template: each run gets a fresh engine from its factory, because a Rhino engine shares its
