@@ -50,7 +50,9 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     private final Scheduler _scheduler;
 
     public ScheduleManager(TouchTimer timer) throws Exception {
+        LOG.debug("construction");
         _scheduler = createFactory().getScheduler();
+        _scheduler.getListenerManager().addJobListener(new SchedulerRetryListener());
         timer.touch("scheduler created");
     }
 
@@ -96,6 +98,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
      * keeping their job data and triggers.
      */
     static synchronized void installJobs(Scheduler scheduler) throws SchedulerException {
+        LOG.debug("installing default jobs");
         installJob(scheduler, "ChatEnable", ChatEnableJob.class, ChatEnableJob.DESCRIPTION);
         installJob(scheduler, "ChatDisable", ChatDisableJob.class, ChatDisableJob.DESCRIPTION);
         installJob(scheduler, "ChatSend", ChatSendJob.class, ChatSendJob.DESCRIPTION);
@@ -126,6 +129,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public static void register(Vertx vertx, RouterHelper router, CheckAuth auth) {
+        LOG.debug("registering vertx handlers");
         router.registerPostApiHandler("/quartz/execute", new ExecuteHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/status", new StatusHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/standby", new StandbyHandler(vertx, auth));
@@ -406,6 +410,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public void start(ConfigData config, Stack<ShutdownAction> shutdownActions) throws SchedulerException {
+        LOG.debug("starting scheduler");
         Utils.set(_scheduler, ScriptManagerMBean.KEY, scriptManagerName);
         Utils.set(_scheduler, ScheduleManagerMBean.KEY, scheduleManagerName);
         Utils.set(_scheduler, StreamerMBean.KEY, streamerName);
