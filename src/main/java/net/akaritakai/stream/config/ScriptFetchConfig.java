@@ -20,7 +20,8 @@ public class ScriptFetchConfig {
 
   /**
    * Sites scripts may fetch from: each an origin such as {@code https://api.example.com}, optionally with a
-   * path prefix such as {@code https://data.example.org/v1/}.
+   * path prefix such as {@code https://data.example.org/v1/}. The host may start with {@code *.} to allow every
+   * subdomain, e.g. {@code https://*.googleusercontent.com/pub/} (but not {@code googleusercontent.com} itself).
    */
   @Builder.Default
   List<String> allowlist = List.of();
