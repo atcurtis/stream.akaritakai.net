@@ -140,7 +140,10 @@ public class EmojiStore {
     public synchronized void setCustomEmoji(String key, String url) {
         key = key.trim();
         url = url.trim();
-        if (isCustomEmoji(key) && !url.isBlank()) {
+        if (url.isBlank()) {
+            throw new IllegalArgumentException("emoji URL cannot be blank");
+        }
+        if (isCustomEmoji(key)) {
             String oldValue = _emojiCache.put(key, url);
             if (oldValue == null) {
                 _missCache.remove(key);
@@ -158,6 +161,22 @@ public class EmojiStore {
             }
         } else {
             throw new IllegalArgumentException("emoji starts and ends with a colon");
+        }
+    }
+
+    /** Removes a custom emoji; false when there was none by that name. */
+    public synchronized boolean removeCustomEmoji(String key) {
+        key = key.trim();
+        if (!isCustomEmoji(key)) {
+            throw new IllegalArgumentException("emoji starts and ends with a colon");
+        }
+        _emojiCache.remove(key);
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement("DELETE FROM EMOJIS WHERE EMOJI_NAME = ?")) {
+            stmt.setString(1, key);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not remove emoji " + key, ex);
         }
     }
 

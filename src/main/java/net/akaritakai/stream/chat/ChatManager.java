@@ -64,6 +64,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
     router.registerPostApiHandler("/chat/cmd", new ChatCmdHandler(chatManagerName, vertx, checkAuth));
     router.registerPostApiHandler("/chat/emojis", new ChatListEmojisHandler(chatManagerName, vertx, checkAuth));
     router.registerPostApiHandler("/chat/emoji", new ChatSetEmojiHandler(chatManagerName, vertx, checkAuth));
+    router.registerPostApiHandler("/chat/emoji/delete", new ChatDeleteEmojiHandler(chatManagerName, vertx, checkAuth));
     router.registerGetHandler("/chat", new ChatClientHandler(vertx, chatManagerName));
   }
 
@@ -298,6 +299,11 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
   @Override
   public void setCustomEmoji(String key, String url) {
     _emojiStore.setCustomEmoji(key, url);
+  }
+
+  @Override
+  public boolean removeCustomEmoji(String key) {
+    return _emojiStore.removeCustomEmoji(key);
   }
 
   @Override

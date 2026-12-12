@@ -47,6 +47,9 @@
           <button type="submit" class="btn btn-primary" v-if="inProgress" disabled>
             <b-spinner small/> Starting...
           </button>
+          <button type="button" class="btn btn-outline-danger ml-2" @click="deleteEmoji"
+                  :disabled="inProgress || selected.length !== 1"
+                  title="Delete the emoji selected in the table">Delete</button>
         </div>
       </b-form>
     </td>
@@ -117,6 +120,29 @@
           message: messageValue,
           success: successValue
         });
+      },
+      deleteEmoji() {
+        const name = this.selected.length === 1 ? this.selected[0].name : null;
+        if (!name) {
+          return;
+        }
+        this.$bvModal.msgBoxConfirm(`Delete emoji ${name}?`, {okVariant: 'danger', okTitle: 'Delete'})
+          .then(confirmed => {
+            if (!confirmed) {
+              return;
+            }
+            this.inProgress = true;
+            return axios.post('/chat/emoji/delete', {key: this.apiKey, name})
+              .then(response => {
+                this.showResult(true, response.data);
+                [this.emojiName, this.emojiUrl] = ['', ''];
+                this.$refs.emojiEntries.refresh();
+              })
+              .catch(error => this.showResult(false, error.response ? error.response.data : error.message))
+              .finally(() => {
+                this.inProgress = false;
+              });
+          });
       },
       updateEmoji() {
         this.inProgress = true;
