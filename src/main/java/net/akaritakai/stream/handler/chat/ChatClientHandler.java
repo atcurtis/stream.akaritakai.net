@@ -23,6 +23,7 @@ import net.akaritakai.stream.models.chat.request.ChatJoinRequest;
 import net.akaritakai.stream.models.chat.request.ChatPartRequest;
 import net.akaritakai.stream.models.chat.request.ChatRequest;
 import net.akaritakai.stream.models.chat.request.ChatSendRequest;
+import net.akaritakai.stream.models.chat.response.ChatErrorResponse;
 import net.akaritakai.stream.models.chat.response.ChatMessageResponse;
 import net.akaritakai.stream.models.chat.response.ChatStatusResponse;
 import net.akaritakai.stream.scheduling.Utils;
@@ -42,17 +43,24 @@ public class ChatClientHandler implements Handler<RoutingContext> {
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
   private static final int MAX_MESSAGE_LENGTH = 32768;
 
+  private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
+  /** How long a nick stays held after its client's last connection closes. */
+  private static final long NICK_GRACE_MS = 60_000;
+
   private static final Pattern COMMAND_REGEXP = Pattern.compile("^/[a-zA-Z][a-zA-Z0-9_\\-]+(\\s+.*|)$");
 
   private final Vertx _vertx;
   private final ChatManagerMBean _chat;
   private final Set<ServerWebSocket> _sockets = ConcurrentHashMap.newKeySet();
   private final WeakHashMap<ServerWebSocket, ClientInfo> _clientInfoMap = new WeakHashMap<>();
+  private final NickRegistry _nicks = new NickRegistry(NICK_GRACE_MS, System::currentTimeMillis);
 
   private static class ClientInfo {
     final UUID uuid = UUID.randomUUID();
     InetAddress source;
     String nickname;
+    /** Who holds nicks for this connection: the browser's client id, or this connection. */
+    String owner;
   }
 
   public ChatClientHandler(Vertx vertx, ObjectName chat) {
@@ -101,7 +109,14 @@ public class ChatClientHandler implements Handler<RoutingContext> {
     event.request().resume();
     _sockets.add(socket);
     socket.endHandler(endEvent -> _sockets.remove(socket));
-    socket.closeHandler(closeEvent -> _sockets.remove(socket));
+    socket.closeHandler(closeEvent -> {
+      _sockets.remove(socket);
+      ClientInfo info = clientInfo(socket);
+      if (info.owner != null) {
+        _nicks.disconnected(info.owner);
+        info.owner = null;
+      }
+    });
     socket.textMessageHandler(textMessage -> {
       try {
         ChatRequest request = OBJECT_MAPPER.readValue(textMessage, ChatRequest.class);
@@ -109,9 +124,15 @@ public class ChatClientHandler implements Handler<RoutingContext> {
           try {
             ClientInfo info = clientInfo(socket);
             ChatStatusResponse status = _chat.joinChat(chatJoinRequest);
-            info.nickname = chatJoinRequest.getNickname();
+            bindOwner(info, chatJoinRequest.getClientId());
+            String nickname = chatJoinRequest.getNickname();
+            boolean nickInUse = nickname != null && !nickname.isBlank() && !_nicks.claim(info.owner, nickname);
+            info.nickname = nickInUse ? null : nickname;
             info.source = Util.getIpAddressFromRequest(event.request());
             socket.writeTextMessage(filterChatStatusResponse(status, info));
+            if (nickInUse) {
+              socket.writeTextMessage(OBJECT_MAPPER.writeValueAsString(ChatErrorResponse.nickInUse(nickname)));
+            }
           } catch (Exception e) {
             // This should only occur if there's some sort of serialization error
             LOG.warn("Unable to respond to join request. Reason: {}", e.getClass().getCanonicalName(), e);
@@ -122,9 +143,14 @@ public class ChatClientHandler implements Handler<RoutingContext> {
             ClientInfo clientInfo = clientInfo(socket);
             clientInfo.source = Util.getIpAddressFromRequest(event.request());
             String nickname = origRequest.getNickname();
-            clientInfo.nickname = nickname != null ? nickname : clientInfo.nickname;
 
             validateChatSendRequest(origRequest);
+            bindOwner(clientInfo, origRequest.getClientId());
+            if (!_nicks.claim(clientInfo.owner, nickname)) {
+              socket.writeTextMessage(OBJECT_MAPPER.writeValueAsString(ChatErrorResponse.nickInUse(nickname)));
+              return;
+            }
+            clientInfo.nickname = nickname;
             ChatSendRequest chatSendRequest = ChatSendRequest.builder()
                     .messageType(origRequest.getMessageType())
                     .nickname(nickname)
@@ -159,6 +185,22 @@ public class ChatClientHandler implements Handler<RoutingContext> {
         socket.close((short) 400, "Bad Request"); // 400: Bad Request
       }
     });
+  }
+
+  /**
+   * Sets who holds nicks for this connection: the browser's client id when it sends a valid
+   * one, else the connection itself. Counts the connection for that holder.
+   */
+  private void bindOwner(ClientInfo info, String clientId) {
+    String owner = clientId != null && CLIENT_ID.matcher(clientId).matches() ? "client:" + clientId
+        : info.owner != null ? info.owner : "socket:" + info.uuid;
+    if (!owner.equals(info.owner)) {
+      if (info.owner != null) {
+        _nicks.disconnected(info.owner);
+      }
+      _nicks.connected(owner);
+      info.owner = owner;
+    }
   }
 
   public void validateChatSendRequest(ChatSendRequest request) {
