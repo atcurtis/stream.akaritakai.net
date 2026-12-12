@@ -49,6 +49,12 @@ public class JobParametersTest {
     }
 
     @Test
+    public void linefeedsSurviveExpansion() {
+        assertEquals("Up next:\nKuma EP 7\n", expand("Up next:\n${localStorage:nextEpisode}\n"));
+        assertEquals("a\r\nb", expand("a\r\nb"));
+    }
+
+    @Test
     public void aDefaultCoversAMissingVariable() {
         assertEquals("fallback", expand("${localStorage:nope:-fallback}"));
     }
