@@ -14,6 +14,10 @@ import java.util.List;
 public interface ChatManagerMBean extends NotificationEmitter {
     SchedulerAttribute<ObjectName> KEY = SchedulerAttribute.instanceOf(ChatManagerMBean.class.getName(), ObjectName.class) ;
 
+    default ChatSendRequest.ChatSendRequestBuilder chatSendRequestBuilder() {
+        return ChatSendRequest.builder();
+    }
+
     void sendMessage(@Nonnull ChatSendRequest request);
     void sendCommand(@Nonnull ChatSendRequest request);
     void disableChat();

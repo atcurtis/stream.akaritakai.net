@@ -81,10 +81,10 @@
   import {jobRows, keepExpanded} from './scheduling/schedule.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
-  const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'StreamPlay', 'StreamStop', 'StreamPrefetch',
-    'SetVariables'];
-  const JOB_CLASSES = ['ChatDisableJob', 'ChatEnableJob', 'ChatSendJob', 'DoesNothing', 'ProcessJob', 'ScriptJob',
-    'SetVariablesJob', 'StreamPlayJob', 'StreamPrefetchJob', 'StreamStopJob'];
+  const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'ChatCommand', 'StreamPlay', 'StreamStop',
+    'StreamPrefetch', 'SetVariables'];
+  const JOB_CLASSES = ['ChatCommandJob', 'ChatDisableJob', 'ChatEnableJob', 'ChatSendJob', 'DoesNothing',
+    'ProcessJob', 'ScriptJob', 'SetVariablesJob', 'StreamPlayJob', 'StreamPrefetchJob', 'StreamStopJob'];
 
   function keyText(key) {
     return key ? `${key.group || 'DEFAULT'}.${key.name}` : '';

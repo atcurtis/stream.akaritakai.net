@@ -102,6 +102,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         installJob(scheduler, "ChatEnable", ChatEnableJob.class, ChatEnableJob.DESCRIPTION);
         installJob(scheduler, "ChatDisable", ChatDisableJob.class, ChatDisableJob.DESCRIPTION);
         installJob(scheduler, "ChatSend", ChatSendJob.class, ChatSendJob.DESCRIPTION);
+        installJob(scheduler, "ChatCommand", ChatCommandJob.class, ChatCommandJob.DESCRIPTION);
         installJob(scheduler, "StreamPlay", StreamPlayJob.class, StreamPlayJob.DESCRIPTION);
         installJob(scheduler, "SetVariables", SetVariablesJob.class, SetVariablesJob.DESCRIPTION);
         installJob(scheduler, "StreamStop", StreamStopJob.class, StreamStopJob.DESCRIPTION);
