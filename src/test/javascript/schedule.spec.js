@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded}
+import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded, jobRows}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -197,4 +197,20 @@ test('jobDataValueBoxesGrowWithTheirLines', async () => {
   assert.equal(valueRows('one line'), 1);
   assert.equal(valueRows('line one\nline two'), 2);
   assert.equal(valueRows('1\n2\n3\n4\n5\n6\n7\n8\n9\n10'), 8);
+});
+
+test('jobRowsSortByIdAndMarkRunningJobs', () => {
+  const jobs = [{key: {name: 'StreamPlay', group: 'DEFAULT'}, description: 'Plays'},
+    {key: {name: 'ChatSend', group: 'DEFAULT'}, jobDataMap: {message: 'hi'}}];
+  const current = [{jobDetail: {key: {name: 'StreamPlay', group: 'DEFAULT'}}}];
+  const rows = jobRows(jobs, current);
+  assert.deepEqual(rows.map(r => [r.id, r.running]), [['DEFAULT.ChatSend', false], ['DEFAULT.StreamPlay', true]]);
+  assert.deepEqual(rows[0].jobDataMap, {message: 'hi'});
+  assert.equal(rows[1].description, 'Plays');
+});
+
+test('jobRowsKeepOpenDetailsAcrossARefresh', () => {
+  const before = jobRows([{key: {name: 'ChatSend', group: 'DEFAULT'}}], []).map(r => ({...r, _showDetails: true}));
+  const after = keepExpanded(before, jobRows([{key: {name: 'ChatSend', group: 'DEFAULT'}}], []));
+  assert.equal(after[0]._showDetails, true);
 });

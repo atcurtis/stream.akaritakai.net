@@ -7,11 +7,10 @@
     </div>
     <b-table small striped hover head-variant="light" :fields="fields" :items="jobs" :busy="loading"
              show-empty empty-text="No jobs" primary-key="id">
-      <template #cell(job)="data">{{ data.item.id }}</template>
-      <template #cell(clazz)="data">{{ shortClass(data.value) }}</template>
-      <template #cell(jobDataMap)="data">
-        <span class="monospace small">{{ dataText(data.value) }}</span>
+      <template #cell(job)="data">
+        <b-link @click="data.toggleDetails">{{ data.item.id }}</b-link>
       </template>
+      <template #cell(clazz)="data">{{ shortClass(data.value) }}</template>
       <template #cell(running)="data">
         <b-badge v-if="data.item.running" variant="info">running</b-badge>
       </template>
@@ -24,6 +23,14 @@
         <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
                   @click="interrupt(data.item)">Interrupt</b-button>
         <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
+      </template>
+      <template #row-details="data">
+        <dl class="row mb-0 small">
+          <dt class="col-sm-2">Description</dt><dd class="col-sm-10">{{ data.item.description || '—' }}</dd>
+          <dt class="col-sm-2">Job data</dt>
+          <dd class="col-sm-10 monospace">{{ JSON.stringify(data.item.jobDataMap || {}) }}</dd>
+          <dt class="col-sm-2">Options</dt><dd class="col-sm-10">{{ jobOptions(data.item) }}</dd>
+        </dl>
       </template>
     </b-table>
 
@@ -71,6 +78,7 @@
   import {post, errorMessage} from './scheduling/api.js';
   import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
   import {followSchedulerEvents} from './scheduling/events.js';
+  import {jobRows, keepExpanded} from './scheduling/schedule.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
   const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'StreamPlay', 'StreamStop', 'StreamPrefetch',
@@ -111,8 +119,6 @@
         fields: [
           {key: 'job'},
           {key: 'clazz', label: 'Class'},
-          {key: 'description'},
-          {key: 'jobDataMap', label: 'Job data'},
           {key: 'running'},
           {key: 'actions', label: ''},
         ],
@@ -139,8 +145,11 @@
       shortClass(name) {
         return (name || '').replace(JOB_PACKAGE, '');
       },
-      dataText(map) {
-        return map && Object.keys(map).length ? JSON.stringify(map) : '';
+      /** The job's flags, for its details. */
+      jobOptions(job) {
+        return [job.durable ? 'durable' : 'not durable', job.concurrent ? 'may run concurrently' : 'one run at a time',
+          job.persist ? 'keeps job data changes' : null, job.recoverable ? 'recovers after a crash' : null,
+          job.interruptible ? 'interruptible' : null].filter(Boolean).join(', ');
       },
       showResult(success, message) {
         this.$emit('showResult', {success, message});
@@ -150,10 +159,7 @@
         this.loading = !quiet;
         return Promise.all([post(this.$store, '/quartz/jobs'), post(this.$store, '/quartz/current')])
           .then(([jobData, current]) => {
-            const running = new Set((current.jobs || []).map(j => keyText(j.jobDetail && j.jobDetail.key)));
-            this.jobs = (jobData.jobs || [])
-              .map(job => ({...job, id: keyText(job.key), running: running.has(keyText(job.key))}))
-              .sort((a, b) => a.id.localeCompare(b.id));
+            this.jobs = keepExpanded(this.jobs, jobRows(jobData.jobs, current.jobs));
           })
           .catch(error => {
             if (!quiet) {

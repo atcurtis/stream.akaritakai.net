@@ -195,3 +195,19 @@ export function keepExpanded(oldRows, newRows) {
   const open = new Set(oldRows.filter(row => row._showDetails).map(row => row.id));
   return newRows.map(row => (open.has(row.id) ? {...row, _showDetails: true} : row));
 }
+
+/** "group.name" for a job key; the Jobs table's row id and label. */
+function jobKeyText(key) {
+  return key ? `${key.group || 'DEFAULT'}.${key.name}` : '';
+}
+
+/**
+ * Rows for the Jobs table: each job from /quartz/jobs, with its id ("group.name") and whether it is running now
+ * (from /quartz/current's jobs), sorted by id.
+ */
+export function jobRows(jobs, current) {
+  const running = new Set((current || []).map(execution => jobKeyText(execution.jobDetail && execution.jobDetail.key)));
+  return (jobs || [])
+    .map(job => ({...job, id: jobKeyText(job.key), running: running.has(jobKeyText(job.key))}))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
