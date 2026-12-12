@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.base.Throwables;
 import io.vertx.core.Handler;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
@@ -12,6 +13,7 @@ import net.akaritakai.stream.CheckAuth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletionException;
 
 public abstract class AbstractHandler<REQUEST> implements Handler<RoutingContext> {
@@ -85,9 +87,11 @@ public abstract class AbstractHandler<REQUEST> implements Handler<RoutingContext
     protected void handleResponse(int statusCode, String message, String contentType, HttpServerResponse response) {
         response.setStatusCode(statusCode); // OK
         response.putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        response.putHeader(HttpHeaders.CONTENT_LENGTH, String.valueOf(message.length()));
+        // Content-Length counts bytes: message.length() counts chars, short by one or more for any non-ASCII text.
+        Buffer body = Buffer.buffer(message, StandardCharsets.UTF_8.name());
+        response.putHeader(HttpHeaders.CONTENT_LENGTH, String.valueOf(body.length()));
         response.putHeader(HttpHeaders.CONTENT_TYPE, contentType);
-        response.end(message);
+        response.end(body);
     }
 
     protected String writeValue(Object value) {
