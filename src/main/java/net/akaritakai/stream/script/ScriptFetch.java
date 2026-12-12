@@ -40,6 +40,8 @@ public final class ScriptFetch {
             "host", "cookie", "cookie2", "connection", "content-length", "expect", "upgrade", "keep-alive",
             "transfer-encoding", "te", "trailer", "proxy-connection");
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
+    /** An allowlist entry whose host starts with "*.": the scheme part, and the rest after the "*.". */
+    private static final Pattern WILDCARD_HOST = Pattern.compile("(?i)^(https?://)\\*\\.(.+)$");
     private static final Pattern CHARSET = Pattern.compile("(?i);\\s*charset=\"?([^\";\\s]+)");
     private static final Map<Integer, String> STATUS_TEXT = Map.ofEntries(
             Map.entry(200, "OK"), Map.entry(201, "Created"), Map.entry(202, "Accepted"),
@@ -53,11 +55,16 @@ public final class ScriptFetch {
             Map.entry(500, "Internal Server Error"), Map.entry(501, "Not Implemented"),
             Map.entry(502, "Bad Gateway"), Map.entry(503, "Service Unavailable"), Map.entry(504, "Gateway Timeout"));
 
-    /** One allowlist entry: an origin, and a path prefix ("" for the whole site). */
-    record Site(String scheme, String host, int port, String pathPrefix) {
+    /**
+     * One allowlist entry: an origin, and a path prefix ("" for the whole site). With {@code anySubdomain}, the
+     * entry was {@code *.host}: it matches every subdomain of host, at any depth, but not host itself.
+     */
+    record Site(String scheme, String host, boolean anySubdomain, int port, String pathPrefix) {
         boolean allows(URI uri, String path) {
-            if (!scheme.equals(uri.getScheme().toLowerCase(Locale.ROOT))
-                    || !host.equals(uri.getHost().toLowerCase(Locale.ROOT)) || port != ScriptFetch.port(uri)) {
+            String uriHost = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+            boolean hostMatches = anySubdomain ? uriHost.endsWith("." + host) : host.equals(uriHost);
+            if (!scheme.equals(uri.getScheme().toLowerCase(Locale.ROOT)) || !hostMatches
+                    || port != ScriptFetch.port(uri)) {
                 return false;
             }
             return pathPrefix.isEmpty() || path.equals(pathPrefix) || path.startsWith(pathPrefix + "/");
@@ -143,18 +150,31 @@ public final class ScriptFetch {
                 .build();
     }
 
-    /** The allowlist's entries; ones that aren't an http(s) origin with an optional path are skipped. */
+    /**
+     * The allowlist's entries; ones that aren't an http(s) origin with an optional path are skipped. The host may
+     * start with "*." to allow any subdomain of the rest, which must have at least two labels ("*.com" is skipped).
+     */
     static List<Site> parseAllowlist(List<String> allowlist, Logger log) {
         List<Site> sites = new ArrayList<>();
         for (String entry : Optional.ofNullable(allowlist).orElse(List.of())) {
             try {
-                URI uri = new URI(entry.trim());
+                Matcher wildcard = WILDCARD_HOST.matcher(entry.trim());
+                boolean anySubdomain = wildcard.matches();
+                String parsed = anySubdomain ? wildcard.group(1) + wildcard.group(2) : entry.trim();
+                if (parsed.contains("*")) {
+                    throw new URISyntaxException(entry, "only a leading \"*.\" in the host may be a wildcard");
+                }
+                URI uri = new URI(parsed);
                 String path = Optional.ofNullable(uri.getPath()).orElse("");
                 if (!isHttp(uri) || uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null
                         || uri.getRawFragment() != null || hasDotSegment(path)) {
                     throw new URISyntaxException(entry, "not an http(s) origin with an optional path");
                 }
-                sites.add(new Site(uri.getScheme().toLowerCase(Locale.ROOT), uri.getHost().toLowerCase(Locale.ROOT),
+                String host = uri.getHost().toLowerCase(Locale.ROOT);
+                if (anySubdomain && !host.contains(".")) {
+                    throw new URISyntaxException(entry, "\"*.\" must be followed by at least two labels");
+                }
+                sites.add(new Site(uri.getScheme().toLowerCase(Locale.ROOT), host, anySubdomain,
                         port(uri), path.replaceAll("/+$", "")));
             } catch (URISyntaxException e) {
                 log.warn("Ignoring scriptFetch.allowlist entry {}: {}", entry, e.getMessage());
