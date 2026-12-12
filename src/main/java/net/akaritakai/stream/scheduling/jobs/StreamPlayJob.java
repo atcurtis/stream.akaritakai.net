@@ -6,6 +6,7 @@ import net.akaritakai.stream.models.stream.StreamState;
 import net.akaritakai.stream.models.stream.request.StreamStartRequest;
 import net.akaritakai.stream.streamer.StreamerMBean;
 import org.quartz.InterruptableJob;
+import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import org.quartz.UnableToInterruptJobException;
@@ -31,15 +32,16 @@ public class StreamPlayJob extends AbstractStreamJob implements InterruptableJob
     }
 
     private StreamStartRequest buildRequest(JobExecutionContext context) {
+        JobDataMap data = context.getMergedJobDataMap();
         StreamStartRequest.StreamStartRequestBuilder builder = StreamStartRequest.builder()
-                .name(context.get("streamName").toString());
-        Optional.ofNullable(context.get("seekTime")).map(String::valueOf).map(Long::parseLong)
+                .name(Objects.requireNonNull(data.get("streamName"), "streamName is required").toString());
+        Optional.ofNullable(data.get("seekTime")).map(String::valueOf).map(Long::parseLong)
                 .map(NumberToDurationConverter.INSTANCE::convert)
                 .ifPresent(builder::seekTime);
-        Optional.ofNullable(context.get("delay")).map(String::valueOf).map(Long::parseLong)
+        Optional.ofNullable(data.get("delay")).map(String::valueOf).map(Long::parseLong)
                 .map(NumberToDurationConverter.INSTANCE::convert)
-                .ifPresent(builder::delay);;
-        Optional.ofNullable(context.get("startAt")).map(String::valueOf).map(Long::parseLong)
+                .ifPresent(builder::delay);
+        Optional.ofNullable(data.get("startAt")).map(String::valueOf).map(Long::parseLong)
                 .map(NumberToInstantConverter.INSTANCE::convert)
                 .ifPresent(builder::startAt);
         return builder.build();
