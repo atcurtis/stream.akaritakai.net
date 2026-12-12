@@ -28,7 +28,7 @@
     </b-table>
 
     <b-modal ref="run" :title="`Run ${runJob ? runJob.id : ''} now`" ok-title="Run" @ok="run">
-      <p class="small text-muted">Optional job data for this run.</p>
+      <p class="small text-muted">Optional job data for this run. {{ jobDataHint }}</p>
       <div v-for="(row, index) in runData" :key="index" class="d-flex mb-1">
         <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
         <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
@@ -55,7 +55,7 @@
       </b-form-row>
       <b-form-group label="Description"><b-form-input v-model="advanced.description"/></b-form-group>
       <b-form-checkbox v-model="advanced.durable" class="mb-2">Durable (keep the job when it has no triggers)</b-form-checkbox>
-      <b-form-group label="Job data">
+      <b-form-group label="Job data" :description="jobDataHint">
         <div v-for="(row, index) in advanced.data" :key="index" class="d-flex mb-1">
           <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
           <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
@@ -69,6 +69,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
+  import {JOB_DATA_HINT} from './jobDataHint.js';
   import {followSchedulerEvents} from './scheduling/events.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
@@ -96,6 +97,7 @@
     data() {
       return {
         jobs: [],
+        jobDataHint: JOB_DATA_HINT,
         loading: false,
         stopEvents: null,
         runJob: null,

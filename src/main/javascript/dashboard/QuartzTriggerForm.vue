@@ -49,8 +49,9 @@
       <b-form-checkbox-group v-model="form.days" :options="days"/>
     </b-form-group>
 
-    <b-form-group label="Job data" :description="isSetVariables
-        ? 'Each row sets a variable when the trigger fires. Use __delete__ as the value to remove one.' : ''">
+    <b-form-group label="Job data" :description="(isSetVariables
+        ? 'Each row sets a variable when the trigger fires. Use __delete__ as the value to remove one. ' : '')
+        + jobDataHint">
       <div v-for="(row, index) in form.data" :key="index" class="d-flex mb-1">
         <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
         <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
@@ -70,6 +71,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
+  import {JOB_DATA_HINT} from './jobDataHint.js';
   import {toCreateTriggerRequest, sameMinuteWarning, todayIn, keyId, DAYS, DEFAULT_TIME_ZONE, SET_VARIABLES}
     from './scheduling/schedule.js';
 
@@ -89,6 +91,7 @@
     data() {
       return {
         form: emptyForm(),
+        jobDataHint: JOB_DATA_HINT,
         jobId: keyId({name: SET_VARIABLES, group: 'DEFAULT'}),
         formError: '',
         days: DAYS,
