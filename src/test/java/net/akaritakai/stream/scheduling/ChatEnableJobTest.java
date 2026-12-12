@@ -64,6 +64,7 @@ public class ChatEnableJobTest {
         @Override public List<String> listEmojis(String regexp, int limit) { return List.of(); }
         @Override public void setCustomEmoji(String token, String url) { }
         @Override public String getCustomEmoji(String token) { return null; }
+        @Override public boolean removeCustomEmoji(String token) { return false; }
         @Override public long getPosition() { return 0; }
         @Override public Instant getEpoch() { return null; }
     }
