@@ -22,7 +22,7 @@
         <span class="text-align-center">Choose a nick to start chatting</span>
         <span class="text-align-center">
           <!--suppress HtmlFormInputWithoutLabel -->
-          <input v-bind:class="{'error': inputError}"
+          <input v-bind:class="{'error': inputError || nickError}"
                  type="text"
                  v-model="inputNick"
                  maxlength="25"
@@ -35,7 +35,7 @@
                         9.997-36.204-.001z"/></g>
           </svg>
         </span>
-        <span v-if="inputError" class="error-message">{{ inputError }}</span>
+        <span v-if="inputError || nickError" class="error-message">{{ inputError || nickError }}</span>
       </template>
     </template>
     <template v-else>
@@ -71,7 +71,7 @@
     },
     computed: {
       ...mapState('chat', ['enabled']), // if the chat is enabled
-      ...mapState('nick', ['nick']), // if our nick is set
+      ...mapState('nick', ['nick', 'nickError']), // if our nick is set; why the server refused the last one
       ...mapState('chat', ['epoch', 'position']), // epoch and position comprise a sequence (see 'ChatSequence')
       messageSequence() { // watchable object to trigger changes to the list of messages
         return {
