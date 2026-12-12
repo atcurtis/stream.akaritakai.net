@@ -158,7 +158,7 @@ public class Main {
                 .metavar("PORT");
         argumentParser.addArgument("--sslPort")
                 .dest("sslPort")
-                .help("HTTPS port number (default: the config file's sslPort, else " + DEFAULT_SSL_PORT + ")")
+                .help("HTTPS port number, or -1 for no HTTPS (default: the config file's sslPort, else " + DEFAULT_SSL_PORT + ")")
                 .type(Integer.class)
                 .metavar("PORT");
         argumentParser.addArgument("--apiKey")
@@ -358,7 +358,8 @@ public class Main {
 
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
-        Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
+        Optional<SelfSignedCertificate> ssc = opt.isSslEnabled()
+                ? Optional.of(SelfSignedCertificate.create()) : Optional.empty();
         ssc.ifPresent(s -> shutdownActions.add(s::delete));
 
         ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
@@ -580,25 +581,30 @@ public class Main {
             httpServer.close().toCompletionStage().toCompletableFuture().join();
         });
 
-        startTimer.touch("createHttpsServer");
-        HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
-                .requestHandler(router.sslRouter);
-        httpsServer.listen(opt.sslPort, bind).onComplete(event -> {
-                    if (event.succeeded()) {
-                        startTimer.touch("https:listen done, port {}", event.result().actualPort());
-                        LOG.info("Started the https server on port {}", event.result().actualPort());
-                        httpPort[1] = event.result().actualPort();
-                        startHttps.complete();
-                    } else {
-                        startTimer.touch("https:listen failed, {}", event.cause().getMessage());
-                        LOG.error("https:listen failed", event.cause());
-                        startHttps.fail(event.cause());
-                    }
-                });
-        shutdownActions.add(() -> {
-            LOG.info("Shutting down httpsServer");
-            httpsServer.close().toCompletionStage().toCompletableFuture().join();
-        });
+        if (!opt.isSslEnabled()) {
+            LOG.info("sslPort is {}: not starting the https server", opt.sslPort);
+            startHttps.complete();
+        } else {
+            startTimer.touch("createHttpsServer");
+            HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
+                    .requestHandler(router.sslRouter);
+            httpsServer.listen(opt.sslPort, bind).onComplete(event -> {
+                        if (event.succeeded()) {
+                            startTimer.touch("https:listen done, port {}", event.result().actualPort());
+                            LOG.info("Started the https server on port {}", event.result().actualPort());
+                            httpPort[1] = event.result().actualPort();
+                            startHttps.complete();
+                        } else {
+                            startTimer.touch("https:listen failed, {}", event.cause().getMessage());
+                            LOG.error("https:listen failed", event.cause());
+                            startHttps.fail(event.cause());
+                        }
+                    });
+            shutdownActions.add(() -> {
+                LOG.info("Shutting down httpsServer");
+                httpsServer.close().toCompletionStage().toCompletableFuture().join();
+            });
+        }
 
         Future.all(startHttp.future(), startHttps.future())
                 .onSuccess(event -> {
