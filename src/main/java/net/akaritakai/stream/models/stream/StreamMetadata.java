@@ -21,6 +21,7 @@ public class StreamMetadata {
   String playlist;
   boolean live;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = DurationToNumberConverter.class) Duration duration;
+  String thumb;
 
   @JsonPOJOBuilder(withPrefix = "")
   public static class StreamMetadataBuilder implements StreamMetadataBuilderMixin {
