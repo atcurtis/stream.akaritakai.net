@@ -29,6 +29,7 @@ import net.akaritakai.stream.chat.EmojiStore;
 import net.akaritakai.stream.chat.FortuneStore;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
+import net.akaritakai.stream.config.DurationArgumentType;
 import net.akaritakai.stream.config.Options;
 import net.akaritakai.stream.config.ShutdownAction;
 import net.akaritakai.stream.debug.TouchTimer;
@@ -93,7 +94,7 @@ public class Main {
 
     private enum Command {
         RUN,
-        STREAM_START, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
+        STREAM_START, STREAM_PREFETCH, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
         CHAT_CLEAR, CHAT_ENABLE, CHAT_DISABLE, CHAT_WRITE, CHAT_CMD, CHAT_SETEMOJI,
         HEALTH,
         TIME,
@@ -169,8 +170,8 @@ public class Main {
                 .dest("sslApi")
                 .type(Boolean.class)
                 .help("API Configuration requires SSL");
-        argumentParser.addArgument("--delay").dest("delay").type(Duration.class).help(FeatureControl.SUPPRESS);
-        argumentParser.addArgument("--seekTime").dest("seekTime").type(Duration.class).help(FeatureControl.SUPPRESS);
+        argumentParser.addArgument("--delay").dest("delay").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
+        argumentParser.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--startAt").dest("startAt").type(Instant.class).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--host").dest("host").setDefault("localhost").help(FeatureControl.SUPPRESS);
         Subparsers subparsers = argumentParser.addSubparsers().metavar("COMMAND");
@@ -189,9 +190,14 @@ public class Main {
         Subparsers stream = subparsers.addParser("stream").description("Stream Operations").addSubparsers().dest("subcommand");
         Subparser p = stream.addParser("start").setDefault("command", Command.STREAM_START)
                 .description("Start the stream");
-        p.addArgument("--delay").dest("delay").type(Duration.class);
-        p.addArgument("--seekTime").dest("seekTime").type(Duration.class);
+        p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
+        p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
         p.addArgument("--startAt").dest("startAt").type(Instant.class);
+        p.addArgument("video-name").dest("video");
+
+        p = stream.addParser("prefetch").setDefault("command", Command.STREAM_PREFETCH)
+                .description("Fetch a stream's opening segments to seed the proxy cache before it starts");
+        p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
         p.addArgument("video-name").dest("video");
 
         stream.addParser("stop").setDefault("command", Command.STREAM_STOP)
@@ -200,8 +206,8 @@ public class Main {
                 .description("Pause the stream");
         p = stream.addParser("resume").setDefault("command", Command.STREAM_RESUME)
                 .description("Resume the stream");
-        p.addArgument("--delay").dest("delay").type(Duration.class);
-        p.addArgument("--seekTime").dest("seekTime").type(Duration.class);
+        p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
+        p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
         p.addArgument("--startAt").dest("startAt").type(Instant.class);
 
         Subparsers chat = subparsers.addParser("chat").description("Chat/Interactive Operations").addSubparsers();

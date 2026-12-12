@@ -102,6 +102,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         installJob(scheduler, "StreamPlay", StreamPlayJob.class, StreamPlayJob.DESCRIPTION);
         installJob(scheduler, "SetVariables", SetVariablesJob.class, SetVariablesJob.DESCRIPTION);
         installJob(scheduler, "StreamStop", StreamStopJob.class, StreamStopJob.DESCRIPTION);
+        installJob(scheduler, "StreamPrefetch", StreamPrefetchJob.class, StreamPrefetchJob.DESCRIPTION);
         installJob(scheduler, "Script", ScriptJob.class, ScriptJob.DESCRIPTION);
         installJob(scheduler, "DoesNothing", DoesNothing.class, DoesNothing.DESCRIPTION);
     }

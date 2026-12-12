@@ -17,14 +17,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nullable;
-import java.io.BufferedReader;
-import java.io.StringReader;
-import java.net.MalformedURLException;
+import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.util.AbstractMap;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -38,6 +37,8 @@ public class PrefetchMedia {
 
     private final HttpClient _defaultHttpClient;
     private final HttpClient _defaultHttpsClient;
+
+    private static final int PLAYLIST_TIMEOUT_SECONDS = 5;
 
     private final URI _localhost;
 
@@ -73,16 +74,17 @@ public class PrefetchMedia {
         }
     }
 
-    public void prefetch(String playlistUriString) {
-        try {
-            prefetch0(playlistUriString);
-        } catch (Exception ex) {
-            LOG.warn("Exception loading playlists for {}", playlistUriString, ex);
-        }
-    }
-
-    public void prefetch0(String playlistUriString) throws MalformedURLException {
-        int preloadSegments = _config.getProxyReadAhead();
+    /**
+     * Seeds the proxy cache for a stream. Loads the master playlist and its variant playlists, then, in the
+     * background, fetches {@code proxyReadAhead} segments of each variant, starting at the segment that holds
+     * {@code seekTime}.
+     *
+     * @param playlistUriString the master playlist: a URL, or a path on this server
+     * @param seekTime where playback will start in the media; null for the beginning
+     * @throws RuntimeException if a playlist cannot be loaded or parsed
+     */
+    public void prefetch(String playlistUriString, @Nullable Duration seekTime) {
+        int readAhead = _config.getProxyReadAhead();
         URI masterPlaylistUri;
         HttpClient httpClient;
         boolean isHttps;
@@ -111,82 +113,82 @@ public class PrefetchMedia {
             httpClient = isHttps ? _defaultHttpsClient : _defaultHttpClient;
         }
 
-        MasterPlaylistParser parser = new MasterPlaylistParser();
-        LOG.info("Loading Playlist: {}", masterPlaylistUri);
+        LOG.info("Prefetch: loading playlist {} (seek {})", masterPlaylistUri, seekTime);
+        MasterPlaylistParser masterParser = new MasterPlaylistParser();
+        MasterPlaylist masterPlaylist = Streamer.join(
+                fetchText(httpClient, masterPlaylistUri)
+                        .compose(text -> parse(masterParser::readPlaylist, masterPlaylistUri, text))
+                        .timeout(PLAYLIST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
 
-        Future<MasterPlaylist> masterPlaylistFuture = send(httpClient, masterPlaylistUri)
-                .compose((HttpClientResponse response) -> {
-                    LOG.info("preparing to receive response for {}", masterPlaylistUri);
-                    return response.body().map((Buffer buffer) -> {
-                        try(StringReader reader = new StringReader(buffer.toString(StandardCharsets.UTF_8))) {
-                            return parser.readPlaylist(new BufferedReader(reader));
-                        } catch (Exception ex) {
-                            LOG.warn("parse fail", ex);
-                            throw new RuntimeException(ex);
-                        }
-                    });
-                });
-        MasterPlaylist masterPlaylist = Streamer.join(masterPlaylistFuture.timeout(5, TimeUnit.SECONDS));
-
-        MediaPlaylistParser playlistParser = new MediaPlaylistParser();
-        ArrayList<Map.Entry<URI, Future<MediaPlaylist>>> mediaFutures = new ArrayList<>();
+        MediaPlaylistParser mediaParser = new MediaPlaylistParser();
+        List<URI> variantUris = new ArrayList<>();
+        List<Future<MediaPlaylist>> variantPlaylists = new ArrayList<>();
         for (Variant variant : masterPlaylist.variants()) {
             URI variantUri = masterPlaylistUri.resolve(variant.uri());
-            LOG.info("Loading Variant: {}", variantUri);
-
-            mediaFutures.add(new AbstractMap.SimpleImmutableEntry<>(variantUri,
-                    send(httpClient, variantUri)
-                            .compose((HttpClientResponse response) -> {
-                                LOG.info("preparing to receive response for {}", variantUri);
-                                return response.body().map((Buffer buffer) -> {
-                                    try (StringReader reader = new StringReader(buffer.toString(StandardCharsets.UTF_8))) {
-                                        return playlistParser.readPlaylist(new BufferedReader(reader));
-                                    } catch (Exception ex) {
-                                        LOG.warn("parse fail", ex);
-                                        throw new RuntimeException(ex);
-                                    }
-                                });
-                            })));
+            variantUris.add(variantUri);
+            variantPlaylists.add(fetchText(httpClient, variantUri)
+                    .compose(text -> parse(mediaParser::readPlaylist, variantUri, text)));
         }
+        Streamer.join(Future.all(variantPlaylists).timeout(PLAYLIST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        LOG.info("Prefetch: loaded {} variant playlists for {}", variantUris.size(), masterPlaylistUri);
 
-        CompositeFuture metaDataLoaded =
-                Future.all(mediaFutures.stream().map(Map.Entry::getValue).toList());
-        metaDataLoaded
-                .compose(aVoid -> {
-                    ArrayList<Future<CompositeFuture>> fetchFutures = new ArrayList<>();
-                    for (Map.Entry<URI, Future<MediaPlaylist>> entry : mediaFutures) {
-                        URI variantUri = entry.getKey();
-                        fetchFutures.add(entry.getValue()
-                                .compose((MediaPlaylist playlist) -> {
-                                    LOG.info("Handling playlist for variant: {}", variantUri);
-                                    int segmentRemain = preloadSegments;
-                                    ArrayList<Future<Void>> segments = new ArrayList<>();
-                                    for (MediaSegment segment : playlist.mediaSegments()) {
-                                        if (segmentRemain-- <= 0) {
-                                            break;
-                                        }
-                                        URI segmentUri = variantUri.resolve(segment.uri());
-                                        segments.add(
-                                                send(httpClient, segmentUri)
-                                                        .compose(httpClientResponse -> {
-                                                            LOG.info("Prefetching segment {}", segmentUri);
-                                                            return httpClientResponse.pipeTo(new BitBucket());
-                                                        })
-                                                        .onSuccess(body -> {
-                                                            LOG.info("Fetch completed for {}", segmentUri);
-                                                        }));
-                                    }
-                                    return Future.all(segments);
-                                })
-                                .onFailure(ex -> LOG.warn("Failed to load segment list for {}", variantUri, ex)));
-                    }
-                    return Future.all(fetchFutures);
-                })
-                .onSuccess(ignore -> LOG.info("Completed preloading segments"))
-                .onFailure(ex -> LOG.warn("Error preloading segments", ex));
+        List<Future<Void>> fetches = new ArrayList<>();
+        for (int v = 0; v < variantUris.size(); v++) {
+            URI variantUri = variantUris.get(v);
+            List<MediaSegment> segments = variantPlaylists.get(v).result().mediaSegments();
+            int first = firstSegmentAt(segments, seekTime);
+            for (int i = first; i < Math.min(segments.size(), first + readAhead); i++) {
+                URI segmentUri = variantUri.resolve(segments.get(i).uri());
+                fetches.add(send(httpClient, segmentUri)
+                        .compose(response -> {
+                            if (response.statusCode() != 200) {
+                                LOG.warn("Prefetch: {} returned {}", segmentUri, response.statusCode());
+                            }
+                            return response.pipeTo(new BitBucket());
+                        })
+                        .onSuccess(ignore -> LOG.debug("Prefetch: fetched {}", segmentUri))
+                        .onFailure(ex -> LOG.warn("Prefetch: failed to fetch {}", segmentUri, ex)));
+            }
+        }
+        Future.join(fetches)
+                .onComplete(ignore -> LOG.info("Prefetch: finished {} segments for {}", fetches.size(), masterPlaylistUri));
+    }
 
-        metaDataLoaded.timeout(5, TimeUnit.SECONDS).toCompletionStage().toCompletableFuture().join();
-        LOG.info("Completed loading playlist");
+    /**
+     * The index of the segment playing at {@code seekTime}, found by adding up segment durations;
+     * {@code segments.size()} when the seek time is at or past the end.
+     */
+    static int firstSegmentAt(List<MediaSegment> segments, @Nullable Duration seekTime) {
+        if (seekTime == null) {
+            return 0;
+        }
+        double seekSeconds = seekTime.toMillis() / 1000.0;
+        double end = 0;
+        for (int i = 0; i < segments.size(); i++) {
+            end += segments.get(i).duration();
+            if (seekSeconds < end) {
+                return i;
+            }
+        }
+        return segments.size();
+    }
+
+    private interface Parser<T> {
+        T parse(String text) throws IOException;
+    }
+
+    private static <T> Future<T> parse(Parser<T> parser, URI uri, String text) {
+        try {
+            return Future.succeededFuture(parser.parse(text));
+        } catch (IOException | RuntimeException e) {
+            return Future.failedFuture(new IllegalStateException("Cannot parse playlist " + uri + ": " + e.getMessage(), e));
+        }
+    }
+
+    private Future<String> fetchText(HttpClient httpClient, URI uri) {
+        return send(httpClient, uri).compose(response -> response.body().compose(body -> response.statusCode() == 200
+                ? Future.succeededFuture(body.toString(StandardCharsets.UTF_8))
+                : Future.failedFuture(new IllegalStateException("GET " + uri + " returned " + response.statusCode()))));
     }
 
     private Future<HttpClientResponse> send(HttpClient httpClient, URI uri) {
