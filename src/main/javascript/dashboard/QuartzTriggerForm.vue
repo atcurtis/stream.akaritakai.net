@@ -54,7 +54,7 @@
         + jobDataHint">
       <div v-for="(row, index) in form.data" :key="index" class="d-flex mb-1">
         <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-        <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+        <textarea v-model="row.value" placeholder="value" :rows="valueRows(row.value)" v-fit-content class="form-control mr-1"></textarea>
         <b-button variant="outline-danger" @click="form.data.splice(index, 1)">✕</b-button>
       </div>
       <b-button size="sm" variant="outline-secondary" @click="form.data.push({key: '', value: ''})">Add</b-button>
@@ -71,7 +71,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {JOB_DATA_HINT} from './jobDataHint.js';
+  import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
   import {toCreateTriggerRequest, sameMinuteWarning, todayIn, keyId, DAYS, DEFAULT_TIME_ZONE, SET_VARIABLES}
     from './scheduling/schedule.js';
 
@@ -88,6 +88,7 @@
       jobs: {type: Array, default: () => []},
       triggers: {type: Array, default: () => []},
     },
+    directives: {fitContent},
     data() {
       return {
         form: emptyForm(),
@@ -131,6 +132,7 @@
       },
     },
     methods: {
+      valueRows,
       /** Opens the form; prefill may give {job: {name, group}, data: [{key, value}]}. */
       open(prefill) {
         this.form = emptyForm();

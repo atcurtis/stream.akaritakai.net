@@ -31,7 +31,7 @@
       <p class="small text-muted">Optional job data for this run. {{ jobDataHint }}</p>
       <div v-for="(row, index) in runData" :key="index" class="d-flex mb-1">
         <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-        <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+        <textarea v-model="row.value" placeholder="value" :rows="valueRows(row.value)" v-fit-content class="form-control mr-1"></textarea>
         <b-button variant="outline-danger" @click="runData.splice(index, 1)">✕</b-button>
       </div>
       <b-button size="sm" variant="outline-secondary" @click="runData.push({key: '', value: ''})">Add</b-button>
@@ -58,7 +58,7 @@
       <b-form-group label="Job data" :description="jobDataHint">
         <div v-for="(row, index) in advanced.data" :key="index" class="d-flex mb-1">
           <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-          <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+          <textarea v-model="row.value" placeholder="value" :rows="valueRows(row.value)" v-fit-content class="form-control mr-1"></textarea>
           <b-button variant="outline-danger" @click="advanced.data.splice(index, 1)">✕</b-button>
         </div>
         <b-button size="sm" variant="outline-secondary" @click="advanced.data.push({key: '', value: ''})">Add</b-button>
@@ -69,7 +69,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {JOB_DATA_HINT} from './jobDataHint.js';
+  import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
   import {followSchedulerEvents} from './scheduling/events.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
@@ -94,6 +94,7 @@
 
   export default {
     name: 'quartz-jobs',
+    directives: {fitContent},
     data() {
       return {
         jobs: [],
@@ -134,6 +135,7 @@
       }
     },
     methods: {
+      valueRows,
       shortClass(name) {
         return (name || '').replace(JOB_PACKAGE, '');
       },

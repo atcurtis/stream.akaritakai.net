@@ -184,3 +184,17 @@ test('keepExpandedCarriesOpenDetailsAcrossARefresh', () => {
   const after = keepExpanded(before, [{id: 'a'}, {id: 'b'}, {id: 'new'}]);
   assert.deepEqual(after.map(r => [r.id, !!r._showDetails]), [['a', true], ['b', false], ['new', false]]);
 });
+
+test('jobDataValuesKeepLinefeeds', () => {
+  const request = toCreateTriggerRequest({...base, data: [{key: 'message', value: 'line one\nline two\n'}]}, NOW);
+  assert.equal(request.jobDataMap.message, 'line one\nline two\n');
+});
+
+test('jobDataValueBoxesGrowWithTheirLines', async () => {
+  const {valueRows} = await import('../../main/javascript/dashboard/jobDataHint.js');
+  assert.equal(valueRows(''), 1);
+  assert.equal(valueRows(null), 1);
+  assert.equal(valueRows('one line'), 1);
+  assert.equal(valueRows('line one\nline two'), 2);
+  assert.equal(valueRows('1\n2\n3\n4\n5\n6\n7\n8\n9\n10'), 8);
+});
