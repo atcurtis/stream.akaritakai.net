@@ -55,3 +55,37 @@ function waitUntilTimeOfDay(targetTimeStr, onTick, pollIntervalMs) {
 //waitUntilTimeOfDay("14:30:00", function(remainingMs) {
 //    print("Remaining seconds: " + Math.ceil(remainingMs / 1000));
 //}, 1000);
+
+function awaitSync(promise) {
+    // Pass through non-promises (matches standard JS `await` behavior)
+    if (!promise || typeof promise.then !== "function") {
+        return promise;
+    }
+
+    let settled = false;
+    let rejected = false;
+    let outcome;
+
+    promise.then(
+        (value) => {
+            outcome = value;
+            settled = true;
+        },
+        (reason) => {
+            outcome = reason;
+            rejected = true;
+            settled = true;
+        }
+    );
+
+    // Drain Rhino's microtask queue directly from JS
+    Packages.org.mozilla.javascript.Context.getCurrentContext().processMicrotasks();
+
+    if (!settled) {
+        throw new Error("Promise is still pending after draining microtasks.");
+    }
+    if (rejected) {
+        throw outcome;
+    }
+    return outcome;
+}

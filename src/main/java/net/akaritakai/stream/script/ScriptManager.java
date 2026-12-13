@@ -202,9 +202,21 @@ public class ScriptManager implements ScriptManagerMBean {
                 engine.eval(prelude, context);
             }
             Object result = engine.eval(new StringReader(task.getCode()), context);
-            resultBuilder.success(true);
 
             if (result != null) {
+                // A promise result is its settled value, and a rejection fails the run. awaitSync comes from
+                // taskutils.js, which is evaluated in this task's context, not the engine's default context
+                // that Invocable.invokeFunction would use. One call is enough: a promise never settles with
+                // another promise as its value.
+                scope.put(RESULT_BINDING, result);
+                try {
+                    result = engine.eval("awaitSync(" + RESULT_BINDING + ")", context);
+                } finally {
+                    scope.remove(RESULT_BINDING);
+                }
+
+                resultBuilder.success(true);
+
                 resultBuilder.outputClassName(result.getClass().getName());
                 if (result instanceof CharSequence || result instanceof Number) {
                     resultBuilder.output(result.toString());
@@ -218,6 +230,8 @@ public class ScriptManager implements ScriptManagerMBean {
                         resultBuilder.output(result.toString());
                     }
                 }
+            } else {
+                resultBuilder.success(true);
             }
         } catch (Throwable e) {
             log.debug("Exception", e);
