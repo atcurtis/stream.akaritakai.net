@@ -1,13 +1,6 @@
 package net.akaritakai.stream.log;
 
-import static net.akaritakai.stream.log.AnsiConstants.BRIGHT_BLACK_FG;
-import static net.akaritakai.stream.log.AnsiConstants.BRIGHT_RED_FG;
-import static net.akaritakai.stream.log.AnsiConstants.BRIGHT_YELLOW_FG;
-import static net.akaritakai.stream.log.AnsiConstants.CYAN_FG;
-import static net.akaritakai.stream.log.AnsiConstants.DEFAULT_FG;
-import static net.akaritakai.stream.log.AnsiConstants.ESC_END;
-import static net.akaritakai.stream.log.AnsiConstants.ESC_START;
-import static net.akaritakai.stream.log.AnsiConstants.RESET;
+import static net.akaritakai.stream.log.AnsiConstants.*;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.PatternLayout;
