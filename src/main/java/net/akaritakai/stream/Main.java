@@ -5,6 +5,7 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.ConsoleAppender;
+import ch.qos.logback.core.encoder.LayoutWrappingEncoder;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Promise;
@@ -39,6 +40,7 @@ import net.akaritakai.stream.handler.info.LogSendHandler;
 import net.akaritakai.stream.handler.telemetry.TelemetryFetchHandler;
 import net.akaritakai.stream.handler.telemetry.TelemetrySendHandler;
 import net.akaritakai.stream.log.DashboardLogAppender;
+import net.akaritakai.stream.log.LevelColourConverter;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
 import net.akaritakai.stream.scheduling.ScheduleManager;
 import net.akaritakai.stream.scheduling.StateStore;
@@ -114,15 +116,17 @@ public class Main {
         logConsoleAppender.setEncoder(logEncoder);
         logConsoleAppender.start();
 
-        logEncoder = new PatternLayoutEncoder();
-        logEncoder.setContext(logCtx);
-        logEncoder.setPattern("%-12date{YYYY-MM-dd HH:mm:ss.SSS} %-5level - %msg%n");
-        logEncoder.start();
+        // The dashboard's log viewer shows each event, stack trace included, in its level's colour.
+        LayoutWrappingEncoder<ILoggingEvent> dashboardEncoder = new LayoutWrappingEncoder<>();
+        dashboardEncoder.setContext(logCtx);
+        dashboardEncoder.setLayout(LevelColourConverter.patternLayout(logCtx,
+                "%levelColour(%-12date{YYYY-MM-dd HH:mm:ss.SSS} %-5level - %msg%n%ex)"));
+        dashboardEncoder.start();
 
         DashboardLogAppender<ILoggingEvent> dashboardLogAppender = new DashboardLogAppender<>();
         dashboardLogAppender.setContext(logCtx);
         dashboardLogAppender.setName("dashboard");
-        dashboardLogAppender.setEncoder(logEncoder);
+        dashboardLogAppender.setEncoder(dashboardEncoder);
         dashboardLogAppender.setImmediateFlush(true);
         dashboardLogAppender.setOutputStream(DashboardLogAppender.getGlobalOutputStream());
         dashboardLogAppender.start();
