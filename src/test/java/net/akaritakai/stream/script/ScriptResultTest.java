@@ -118,4 +118,47 @@ public class ScriptResultTest {
         run(state, "localStorage.d = new Date(0); 1");
         assertEquals(EPOCH, state.get("d"));
     }
+
+    /** A run that is expected to fail: its result. */
+    private static TaskResult failedRun(String code) {
+        ScriptManager manager = new ScriptManager(
+                new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+        TaskResult result = manager.executeTask(
+                TaskEntry.builder().name("result-" + UUID.randomUUID()).group("test").code(code).build(), Map.of());
+        assertFalse("script succeeded with output " + result.getOutput(), result.isSuccess());
+        return result;
+    }
+
+    @Test
+    public void aResolvedPromiseResultIsItsValue() {
+        assertEquals("42", output("Promise.resolve(42)"));
+    }
+
+    @Test
+    public void aChainedPromiseResultIsItsFinalValue() {
+        assertEquals("xy", output("new Promise(function (r) { r('x'); }).then(function (v) { return v + 'y'; })"));
+    }
+
+    @Test
+    public void aPromiseOfAPromiseResultIsTheInnerValue() {
+        assertEquals("{\"n\":7}", output("Promise.resolve(Promise.resolve({n: 7}))"));
+    }
+
+    @Test
+    public void aRejectedPromiseFailsTheRunWithItsError() {
+        TaskResult result = failedRun("Promise.reject(new Error('nope'))");
+        assertTrue(String.valueOf(result.getException()), String.valueOf(result.getException()).contains("nope"));
+    }
+
+    @Test
+    public void aPromiseThatNeverSettlesFailsTheRun() {
+        TaskResult result = failedRun("new Promise(function () {})");
+        assertTrue(String.valueOf(result.getException()),
+                String.valueOf(result.getException()).contains("still pending"));
+    }
+
+    @Test
+    public void aLargeNumberResultIsUnchanged() {
+        assertEquals("1000000", output("1000000"));
+    }
 }
