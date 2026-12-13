@@ -39,6 +39,7 @@ import net.akaritakai.stream.handler.info.LogSendHandler;
 import net.akaritakai.stream.handler.telemetry.TelemetryFetchHandler;
 import net.akaritakai.stream.handler.telemetry.TelemetrySendHandler;
 import net.akaritakai.stream.log.DashboardLogAppender;
+import net.akaritakai.stream.log.LevelColourEncoder;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
 import net.akaritakai.stream.scheduling.ScheduleManager;
 import net.akaritakai.stream.scheduling.StateStore;
@@ -114,7 +115,8 @@ public class Main {
         logConsoleAppender.setEncoder(logEncoder);
         logConsoleAppender.start();
 
-        logEncoder = new PatternLayoutEncoder();
+        // The dashboard's log viewer shows each event in its level's colour.
+        logEncoder = new LevelColourEncoder();
         logEncoder.setContext(logCtx);
         logEncoder.setPattern("%-12date{YYYY-MM-dd HH:mm:ss.SSS} %-5level - %msg%n");
         logEncoder.start();

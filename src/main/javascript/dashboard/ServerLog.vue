@@ -9,7 +9,6 @@
   import {mapGetters, mapState} from 'vuex';
   import axios from 'axios';
   import LogViewer from '@femessage/log-viewer'
-  import {logColourer} from './logLevels.js';
 
   export default {
     name: 'server-log',
@@ -43,7 +42,6 @@
         }).then(response => {
           var reader = response.body.getReader();
           var decoder = new TextDecoder();
-          var colour = logColourer();
 
           function readChunk() {
             return reader.read().then(appendChunks);
@@ -51,9 +49,8 @@
 
           function appendChunks(result) {
             var chunk = decoder.decode(result.value || Uint8Array, { stream: !result.done});
-            view.log += colour(chunk);
+            view.log += chunk;
             if (result.done) {
-              view.log += colour.flush();
               return "";
             } else {
               return readChunk();
