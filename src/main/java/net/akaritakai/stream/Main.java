@@ -15,7 +15,6 @@ import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
-import io.vertx.core.json.Json;
 import io.vertx.core.net.ProxyOptions;
 import io.vertx.core.net.ProxyType;
 import io.vertx.core.net.SelfSignedCertificate;
@@ -63,7 +62,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
-import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -432,18 +430,7 @@ public class Main {
         /* Now to setup the vertx router */
         router = new RouterHelper(vertx, opt.isSslApi());
 
-        Optional.of((Handler<RoutingContext>) event -> {
-            TouchTimer.of(event).ifPresent(touchTimer -> touchTimer.touch("failureHandler"));
-            if (event.failure() instanceof ClosedChannelException) {
-                LOG.debug("Closed Channel, {}", TouchTimer.of(event).orElse(null));
-            } else if (!event.response().headWritten()) {
-                event.response().putHeader(HttpHeaders.CONTENT_TYPE, "application/json; charset=utf-8")
-                        .setStatusCode(500)
-                        .end(Json.encode(event.failure()));
-            } else {
-                LOG.error("Unhandled exception in router, {}", TouchTimer.of(event).orElse(null), event.failure());
-            }
-        }).ifPresent(handler -> {
+        Optional.of((Handler<RoutingContext>) new RouterFailureHandler()).ifPresent(handler -> {
             Handler<RoutingContext> ctx = event -> {
                 event.data().put("TouchTimer", new TouchTimer().touch("uri={}", event.request().uri()));
                 event.next();
