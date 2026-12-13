@@ -22,6 +22,8 @@ import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
+import org.quartz.SchedulerException;
+import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
 import org.quartz.impl.matchers.KeyMatcher;
@@ -77,14 +79,33 @@ public class JobParameterExpansionTest {
                 Thread.sleep(50);
             }
             assertEquals(1, outcomes.size());
-            // The stored trigger keeps the reference, for the next run.
-            assertTrue(scheduler.getTrigger(TriggerKey.triggerKey(jobKey.getName(), "test")) == null
-                    || streamName.equals(scheduler.getTrigger(TriggerKey.triggerKey(jobKey.getName(), "test"))
-                            .getJobDataMap().getString("streamName")));
+            // The stored trigger keeps the reference, for the next run. Read it once: the scheduler thread removes
+            // this one-shot trigger at any moment now.
+            Trigger stored = scheduler.getTrigger(TriggerKey.triggerKey(jobKey.getName(), "test"));
+            assertTrue(stored == null || streamName.equals(stored.getJobDataMap().getString("streamName")));
             return outcomes.get(0);
         } finally {
-            scheduler.deleteJob(jobKey);
+            deleteJob(scheduler, jobKey);
             server.unregisterMBean(name);
+        }
+    }
+
+    /**
+     * Deletes the job, retrying while its trigger is being removed. Quartz's deleteJob lists the job's triggers and
+     * then unschedules each, failing with "Unable to unschedule trigger" if one is gone by then. Job listeners hear
+     * of a run before the scheduler thread removes the one-shot trigger that fired it, so that can happen here.
+     * Each attempt lists the triggers afresh; a failure that persists still fails the test.
+     */
+    private static void deleteJob(Scheduler scheduler, JobKey jobKey) throws SchedulerException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                scheduler.deleteJob(jobKey);
+                return;
+            } catch (SchedulerException e) {
+                if (attempt == 10) {
+                    throw e;
+                }
+            }
         }
     }
 
