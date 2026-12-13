@@ -149,6 +149,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/job/trigger", new TriggerJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/triggers", new TriggersHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/update", new UpdateTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/reset", new ResetTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/pause", new PauseTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/resume", new ResumeTriggerHandler(vertx, auth));
@@ -401,6 +402,17 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     @Override
     public Instant scheduleJob(Trigger trigger) throws SchedulerException {
         return toInstant(_scheduler.scheduleJob(trigger));
+    }
+
+    @Override
+    public Instant rescheduleTrigger(Trigger trigger) throws SchedulerException {
+        return TriggerUpdates.replace(_scheduler, trigger);
+    }
+
+    @Override
+    public Instant updateTriggerData(KeyEntry triggerKey, KeyEntry jobKey, String description,
+                                     Map<String, String> jobDataMap) throws SchedulerException {
+        return TriggerUpdates.replaceData(_scheduler, triggerKey(triggerKey), jobKey(jobKey), description, jobDataMap);
     }
 
     @Override

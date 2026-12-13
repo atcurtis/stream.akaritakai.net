@@ -22,6 +22,7 @@
                   @click="act('/quartz/job/resume', data.item, 'Resumed')">Resume</b-button>
         <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
                   @click="interrupt(data.item)">Interrupt</b-button>
+        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openEdit(data.item)">Edit</b-button>
         <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
       <template #row-details="data">
@@ -52,14 +53,21 @@
       </b-form-group>
     </b-modal>
 
-    <b-modal ref="advanced" title="New job" ok-title="Create" @ok="createAdvanced">
+    <b-modal ref="advanced" :title="editingJob ? `Edit job ${editingJob.id}` : 'New job'"
+             :ok-title="editingJob ? 'Save' : 'Create'" @ok="saveAdvanced">
       <b-form-group label="Class">
-        <b-form-select v-model="advanced.jobClass" :options="jobClasses"/>
+        <b-form-input v-if="editingJob" :value="shortClass(advanced.jobClass)" readonly/>
+        <b-form-select v-else v-model="advanced.jobClass" :options="jobClasses"/>
       </b-form-group>
       <b-form-row>
-        <b-col><b-form-group label="Name"><b-form-input v-model="advanced.name"/></b-form-group></b-col>
-        <b-col><b-form-group label="Group"><b-form-input v-model="advanced.group" placeholder="DEFAULT"/></b-form-group></b-col>
+        <b-col><b-form-group label="Name"><b-form-input v-model="advanced.name" :readonly="!!editingJob"/></b-form-group></b-col>
+        <b-col><b-form-group label="Group">
+          <b-form-input v-model="advanced.group" :readonly="!!editingJob" placeholder="DEFAULT"/>
+        </b-form-group></b-col>
       </b-form-row>
+      <p v-if="editingJob" class="small text-muted">
+        A job's name, group and class can't be changed: delete it and create a new one. Saving keeps its triggers.
+      </p>
       <b-form-group label="Description"><b-form-input v-model="advanced.description"/></b-form-group>
       <b-form-checkbox v-model="advanced.durable" class="mb-2">Durable (keep the job when it has no triggers)</b-form-checkbox>
       <b-form-group label="Job data" :description="jobDataHint">
@@ -78,7 +86,7 @@
   import {post, errorMessage} from './scheduling/api.js';
   import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
   import {followSchedulerEvents} from './scheduling/events.js';
-  import {jobRows, keepExpanded} from './scheduling/schedule.js';
+  import {jobRows, keepExpanded, toJobDataMap, toJobForm, toUpdateJobRequest} from './scheduling/schedule.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
   const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'ChatCommand', 'StreamPlay', 'StreamStop',
@@ -90,15 +98,6 @@
     return key ? `${key.group || 'DEFAULT'}.${key.name}` : '';
   }
 
-  function dataMap(rows) {
-    const map = {};
-    for (const {key, value} of rows) {
-      if ((key || '').trim()) {
-        map[key.trim()] = value == null ? '' : String(value);
-      }
-    }
-    return map;
-  }
 
   export default {
     name: 'quartz-jobs',
@@ -115,6 +114,8 @@
         scriptChoice: null,
         scriptDescription: '',
         advanced: {jobClass: JOB_PACKAGE + 'ScriptJob', name: '', group: '', description: '', durable: true, data: []},
+        /** The job the advanced form is editing, or null for a new one. */
+        editingJob: null,
         jobClasses: JOB_CLASSES.map(c => ({value: JOB_PACKAGE + c, text: c})),
         fields: [
           {key: 'job'},
@@ -194,7 +195,7 @@
       },
       run() {
         const job = this.runJob;
-        return post(this.$store, '/quartz/job/trigger', {jobKey: job.key, jobDataMap: dataMap(this.runData)})
+        return post(this.$store, '/quartz/job/trigger', {jobKey: job.key, jobDataMap: toJobDataMap(this.runData)})
           .then(() => this.showResult(true, `Started ${job.id}`))
           .catch(error => this.showResult(false, errorMessage(error)))
           .finally(() => this.refresh());
@@ -222,10 +223,23 @@
         });
       },
       openAdvanced() {
+        this.editingJob = null;
         this.advanced = {jobClass: JOB_PACKAGE + 'ScriptJob', name: '', group: '', description: '', durable: true, data: []};
         this.$refs.advanced.show();
       },
-      createAdvanced(event) {
+      openEdit(job) {
+        this.editingJob = job;
+        this.advanced = toJobForm(job);
+        this.$refs.advanced.show();
+      },
+      saveAdvanced(event) {
+        if (this.editingJob) {
+          const request = toUpdateJobRequest(this.editingJob, this.advanced);
+          return post(this.$store, '/quartz/job/create', request)
+            .then(() => this.showResult(true, `Saved job ${keyText(request.jobKey)}`))
+            .catch(error => this.showResult(false, errorMessage(error)))
+            .finally(() => this.refresh());
+        }
         if (!this.advanced.name.trim()) {
           event.preventDefault();
           this.showResult(false, 'Enter a job name');
@@ -236,7 +250,7 @@
           jobClass: this.advanced.jobClass,
           description: this.advanced.description || undefined,
           durability: this.advanced.durable,
-          jobDataMap: dataMap(this.advanced.data),
+          jobDataMap: toJobDataMap(this.advanced.data),
         });
       },
       createJob(request) {
