@@ -492,10 +492,14 @@ public class StaticResourceHandler implements StaticHandler {
         }
     }
 
+    /**
+     * The bytes {@code [offset, offset + length)} of a stream. Once they are used up, or the
+     * stream ends before {@code offset}, it reports end of stream (-1), never a zero-byte read:
+     * {@link java.nio.channels.Channels#newChannel(InputStream)} spins forever on reads of 0.
+     */
     private static class Range extends FilterInputStream {
         private long _offset;
         private long _length;
-
 
         Range(InputStream inputStream, long offset, long length) {
             super(inputStream);
@@ -503,41 +507,55 @@ public class StaticResourceHandler implements StaticHandler {
             _length = length;
         }
 
+        /**
+         * Discards the bytes before the range, if any remain.
+         *
+         * @return false if the stream ended before the range starts; the range is then empty
+         */
+        private boolean seekToRange() throws IOException {
+            while (_offset > 0L) {
+                long skipped = super.skip(_offset);
+                if (skipped > 0L) {
+                    _offset -= Math.min(_offset, skipped);
+                } else if (super.read() != -1) {
+                    // skip may return 0 without being at end of stream; a read tells them apart
+                    _offset--;
+                } else {
+                    _offset = 0L;
+                    _length = 0L;
+                    return false;
+                }
+            }
+            return true;
+        }
+
         @Override
         public int read() throws IOException {
-            skip(0L);
-            while (_offset > 0L) {
-                int ch = super.read();
-                if (ch == -1) {
-                    return -1;
-                }
-                _offset--;
+            if (!seekToRange() || _length <= 0L) {
+                return -1;
             }
-            if (_length > 0) {
-                int ch = super.read();
-                if (ch != -1) {
-                    _length--;
-                }
-                return ch;
+            int ch = super.read();
+            if (ch == -1) {
+                _length = 0L;
+            } else {
+                _length--;
             }
-            return -1;
+            return ch;
         }
 
         @Override
         public int read(byte[] b, int off, int len) throws IOException {
-            skip(0L);
-            while (_offset > 0L) {
-                int ch = super.read();
-                if (ch == -1) {
-                    return 0;
-                }
-                _offset--;
+            Objects.checkFromIndexSize(off, len, b.length);
+            if (len == 0) {
+                return 0;
             }
-            if (len > _length) {
-                len = Math.toIntExact(_length);
+            if (!seekToRange() || _length <= 0L) {
+                return -1;
             }
-            int read = super.read(b, off, len);
-            if (read > 0) {
+            int read = super.read(b, off, (int) Math.min(len, _length));
+            if (read == -1) {
+                _length = 0L;
+            } else {
                 _length -= read;
             }
             return read;
@@ -545,22 +563,21 @@ public class StaticResourceHandler implements StaticHandler {
 
         @Override
         public long skip(long n) throws IOException {
-            if (_offset > 0) {
-                long skipped = super.skip(_offset);
-                _offset -= Math.min(_offset, skipped);
+            if (n <= 0L || !seekToRange() || _length <= 0L) {
+                return 0L;
             }
-            if (_offset == 0 && n > 0) {
-                long skipped = super.skip(Math.min(_length, n));
-                _length -= skipped;
-                return skipped;
-            }
-            return 0L;
+            long skipped = super.skip(Math.min(_length, n));
+            _length -= skipped;
+            return skipped;
         }
 
         @Override
         public int available() throws IOException {
-            skip(0);
-            return Math.toIntExact(Math.min(_length, super.available()));
+            if (_offset > 0L || _length <= 0L) {
+                // don't block seeking to the range just to estimate
+                return 0;
+            }
+            return (int) Math.min(_length, super.available());
         }
 
         @Override
