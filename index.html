@@ -6,6 +6,9 @@
     <title>Vite App</title>
     <link href="./node_modules/rm-emoji-picker/dist/emojipicker.css" rel="stylesheet" type="text/css" />
     <link href="./node_modules/emoji-js/lib/emoji.css" rel="stylesheet" type="text/css" />
+    <!-- The chat's emoji sheet is large; start fetching it now, at low priority so it doesn't hold up the
+         stream, rather than when the first emoji is shown. Only the default "apple" set is used. -->
+    <link rel="preload" as="image" fetchpriority="low" href="/src/main/javascript/assets/sheet_apple_64.png" />
   </head>
   <body>
     <div id="app"></div>
