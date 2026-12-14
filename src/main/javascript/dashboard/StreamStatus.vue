@@ -22,6 +22,30 @@
       <th scope="row">Chat Status</th>
       <td>{{ chatStatusDescription }}</td>
     </tr>
+    <tr>
+      <th scope="row">Heap Memory</th>
+      <td>{{ serverStats.heap }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Non-heap</th>
+      <td>{{ serverStats.nonHeap }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Threads</th>
+      <td>{{ serverStats.threads }}</td>
+    </tr>
+    <tr>
+      <th scope="row">GC</th>
+      <td>{{ serverStats.gc }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Uptime</th>
+      <td>{{ serverStats.uptime }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Server Version</th>
+      <td>{{ serverStats.version }}</td>
+    </tr>
     </tbody>
   </table>
 </template>
@@ -29,11 +53,21 @@
 <script>
   import {mapGetters, mapState} from 'vuex';
   import videojs from 'video.js/core';
+  import {describeStats, followServerStatus} from './serverStatus.js';
 
   export default {
     name: 'stream-status',
     data () {
-      return { }
+      // stats is the latest sample from the server, or null while there's none
+      return {stats: null, stopStats: null}
+    },
+    mounted() {
+      this.stopStats = followServerStatus(this.$store, sample => { this.stats = sample; });
+    },
+    beforeDestroy() {
+      if (this.stopStats) {
+        this.stopStats();
+      }
     },
     computed: {
       ...mapState('stream', [
@@ -49,6 +83,9 @@
       ...mapState('apiKey', ['apiKey']),
       ...mapState('chat', ['enabled']),
       ...mapGetters('time', ['now']),
+      serverStats() {
+        return describeStats(this.stats);
+      },
       chatStatusDescription() {
         if (this.enabled) {
           return "ENABLED";
