@@ -46,6 +46,9 @@
               <b-tab title="Triggers" lazy>
                 <quartz-triggers v-on:showResult="showResult"/>
               </b-tab>
+              <b-tab title="Recent Firings" lazy>
+                <quartz-history v-on:showResult="showResult"/>
+              </b-tab>
             </b-tabs>
           </b-tab>
           <b-tab title="Script">
@@ -120,6 +123,11 @@
     /* webpackPrefetch: true */
     './QuartzTriggers.vue');
 
+  const QuartzHistory = () => import(
+    /* webpackChunkName: "quartz-history" */
+    /* webpackPrefetch: true */
+    './QuartzHistory.vue');
+
   const ScriptEditor = () => import(
     /* webpackChunkName: "script-editor" */
     /* webpackPrefetch: true */
@@ -145,6 +153,7 @@
       QuartzVariables,
       QuartzJobs,
       QuartzTriggers,
+      QuartzHistory,
       ScriptEditor,
       ServerLog
     },
