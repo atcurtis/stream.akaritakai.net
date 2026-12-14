@@ -35,7 +35,53 @@ public class EmojiStore {
         return DBConnectionManager.getInstance().getConnection("myDS");
     }
 
+    /**
+     * Finds a custom emoji by name, or for a variant such as {@code :wave::skin-tone-2:} its base. When there is no
+     * such emoji and the name has underscores or hyphens, it tries again in case they were misremembered: with
+     * underscores as hyphens, hyphens as underscores, the two swapped, and then with both left out. A hit found
+     * that way comes back under the name asked for, which is how chat shows it where it was typed.
+     */
     public synchronized Emoji findCustomEmoji(final String emoji) {
+        Emoji found = lookUp(emoji);
+        if (found != null || !isCustomEmoji(emoji)) {
+            return found;
+        }
+        int variant = emoji.indexOf("::");
+        String base = variant < 1 ? emoji : emoji.substring(0, variant + 1);
+        String suffix = variant < 1 ? "" : emoji.substring(variant + 1);
+        String bare = base.substring(1, base.length() - 1);
+        if (bare.indexOf('_') < 0 && bare.indexOf('-') < 0) {
+            return null;
+        }
+        for (String other : misrememberings(bare)) {
+            Emoji hit = lookUp(":" + other + ":" + suffix);
+            if (hit != null) {
+                // Under the name asked for: the whole of it, or its base when the hit was the base.
+                String name = hit.name.equals(":" + other + ":" + suffix) ? emoji : base;
+                LOG.info("Found {} for {}", hit.name, emoji);
+                return new Emoji(name, hit.url);
+            }
+        }
+        return null;
+    }
+
+    /** Other spellings of a name: _ as -, - as _, the two swapped, and both left out; without repeats. */
+    static java.util.Collection<String> misrememberings(String bare) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        out.add(bare.replace('_', '-'));
+        out.add(bare.replace('-', '_'));
+        StringBuilder swapped = new StringBuilder(bare.length());
+        for (char c : bare.toCharArray()) {
+            swapped.append(c == '_' ? '-' : c == '-' ? '_' : c);
+        }
+        out.add(swapped.toString());
+        out.add(bare.replace("_", "").replace("-", ""));
+        out.remove(bare);
+        out.removeIf(String::isEmpty);
+        return out;
+    }
+
+    private Emoji lookUp(final String emoji) {
         if (!isCustomEmoji(emoji)) {
             return null;
         }
