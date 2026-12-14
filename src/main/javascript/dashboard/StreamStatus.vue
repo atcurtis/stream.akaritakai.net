@@ -5,21 +5,46 @@
       <th scope="row">Stream Status</th>
       <td>{{ streamStatusDescription }}</td>
     </tr>
-    <tr v-if="!streamStopped">
+    <!-- Every row is always shown, so the table doesn't jump as the stream changes state; a row with no data is empty. -->
+    <tr>
       <th scope="row">Media Name</th>
-      <td>{{ mediaName }}</td>
+      <td>{{ mediaNameDescription }}</td>
     </tr>
-    <tr v-if="!streamStopped">
+    <tr>
       <th scope="row">Media Position</th>
       <td>{{ mediaPositionDescription }}</td>
     </tr>
-    <tr v-if="streamStartingSoon">
+    <tr>
       <th scope="row">Stream Starts In</th>
       <td>{{ streamStartInDescription }}</td>
     </tr>
     <tr>
       <th scope="row">Chat Status</th>
       <td>{{ chatStatusDescription }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Heap Memory</th>
+      <td>{{ serverStats.heap }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Non-heap</th>
+      <td>{{ serverStats.nonHeap }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Threads</th>
+      <td>{{ serverStats.threads }}</td>
+    </tr>
+    <tr>
+      <th scope="row">GC</th>
+      <td>{{ serverStats.gc }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Uptime</th>
+      <td>{{ serverStats.uptime }}</td>
+    </tr>
+    <tr>
+      <th scope="row">Server Version</th>
+      <td>{{ serverStats.version }}</td>
     </tr>
     </tbody>
   </table>
@@ -28,11 +53,21 @@
 <script>
   import {mapGetters, mapState} from 'vuex';
   import videojs from 'video.js/core';
+  import {describeStats, followServerStatus} from './serverStatus.js';
 
   export default {
     name: 'stream-status',
     data () {
-      return { }
+      // stats is the latest sample from the server, or null while there's none
+      return {stats: null, stopStats: null}
+    },
+    mounted() {
+      this.stopStats = followServerStatus(this.$store, sample => { this.stats = sample; });
+    },
+    beforeDestroy() {
+      if (this.stopStats) {
+        this.stopStats();
+      }
     },
     computed: {
       ...mapState('stream', [
@@ -48,6 +83,9 @@
       ...mapState('apiKey', ['apiKey']),
       ...mapState('chat', ['enabled']),
       ...mapGetters('time', ['now']),
+      serverStats() {
+        return describeStats(this.stats);
+      },
       chatStatusDescription() {
         if (this.enabled) {
           return "ENABLED";
@@ -88,6 +126,10 @@
         } else if (this.streamPaused) {
           return "The stream is paused";
         }
+      },
+      mediaNameDescription() {
+        // the store can keep the last media's name after the stream stops
+        return this.streamStopped ? null : this.mediaName;
       },
       mediaPositionDescription() {
         if (this.live) {

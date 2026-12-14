@@ -36,6 +36,8 @@ import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.handler.*;
 import net.akaritakai.stream.handler.info.LogFetchHandler;
 import net.akaritakai.stream.handler.info.LogSendHandler;
+import net.akaritakai.stream.handler.info.ServerStatusHandler;
+import net.akaritakai.stream.models.info.ServerStats;
 import net.akaritakai.stream.handler.telemetry.TelemetryFetchHandler;
 import net.akaritakai.stream.handler.telemetry.TelemetrySendHandler;
 import net.akaritakai.stream.log.DashboardLogAppender;
@@ -454,6 +456,7 @@ public class Main {
 
         registerPostApiHandler("/log/fetch", new LogFetchHandler(vertx, auth));
         registerGetHandler("/log", new LogSendHandler());
+        registerPostApiHandler("/server/status", new ServerStatusHandler(vertx, auth, () -> ServerStats.sample(version), 5000));
 
         registerGetHandler("/health", new HealthCheckHandler());
         registerGetHandler("/time", new TimeHandler());
