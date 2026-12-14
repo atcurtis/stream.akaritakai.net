@@ -56,7 +56,7 @@ public class ScriptManager implements ScriptManagerMBean {
     private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
     /**
      * Run before each script to give it the standard console and localStorage, fetch, CSV, string helpers
-     * (stripArticles, parseTitleNumber) and task helpers (waitUntilTimeOfDay); see the files.
+     * (stripArticles, parseTitleNumber, interpolate) and task helpers (waitUntilTimeOfDay); see the files.
      */
     private static final List<String> PRELUDES = List.of(readResource("console.js"), readResource("storage.js"),
             readResource("fetch.js"), readResource("csv.js"),
@@ -184,8 +184,9 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("console", new ScriptConsole(log, logSequence));
         scope.put("CSV", new ScriptCsv());
         scope.put("fetch", new ScriptFetch(_fetchConfig, _fetchSites, _httpClient, log));
-        scope.put("localStorage", new ScriptStorage(
-                _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class), log));
+        Map<String, Object> variables = _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class);
+        scope.put("localStorage", new ScriptStorage(variables, log));
+        scope.put("__interpolator", new ScriptInterpolator(variables));
 
         expose(scope, "chat", chatManagerName, ChatManagerMBean.class);
         expose(scope, "streamer", streamerName, StreamerMBean.class);

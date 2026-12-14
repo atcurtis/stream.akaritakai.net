@@ -6,7 +6,7 @@
 
     <groupId>org.xiphis</groupId>
     <artifactId>xtreme</artifactId>
-    <version>0.8.12</version>
+    <version>0.8.13</version>
     <!--packaging>pom</packaging-->
 
     <properties>

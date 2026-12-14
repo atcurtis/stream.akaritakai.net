@@ -1,4 +1,51 @@
 // Runs before each script: Adds helpful functions for scripts
+
+// Expands ${...} references in text exactly as job parameter values are expanded: ${localStorage:name},
+// ${date:yyyy-MM-dd}, ${urlEncoder:...}, ${urlDecoder:...}, ${base64Encoder:...}, ${base64Decoder:...};
+// ${name:-default} gives a default, references nest, and $${...} is a literal ${...}. Given values (an
+// object, or a Java map such as job), a reference with no lookup name, ${place}, is that value as text:
+// interpolate('Hello ${place}', {place: 'World'}). A null or undefined value counts as missing. Throws an
+// Error when a reference can't be resolved and has no default.
+var interpolate = (function (interpolator) {
+    // values as a JSON object of text, for the Java side.
+    function flatten(values) {
+        var flat = {};
+        function put(key, value) {
+            if (value !== null && value !== undefined) {
+                flat[String(key)] = String(value);
+            }
+        }
+        if (typeof values.entrySet === 'function') {
+            // A Java map, such as the job data.
+            var entries = values.entrySet().iterator();
+            while (entries.hasNext()) {
+                var entry = entries.next();
+                put(entry.getKey(), entry.getValue());
+            }
+        } else {
+            for (var key in values) {
+                if (Object.prototype.hasOwnProperty.call(values, key)) {
+                    put(key, values[key]);
+                }
+            }
+        }
+        return JSON.stringify(flat);
+    }
+
+    return function interpolate(text, values) {
+        if (text === null || text === undefined) {
+            return text;
+        }
+        var result = interpolator.interpolate(String(text),
+            values === null || values === undefined ? null : flatten(values));
+        if (result.getError() !== null) {
+            throw new Error(String(result.getError()));
+        }
+        // Java strings reach scripts as Java objects; hand scripts a real JavaScript string.
+        return String(result.getValue());
+    };
+})(__interpolator);
+
 function stripArticles(title) {
     return title.trim().replace(/^(?:a|an|the)\s+/i, '');
 }

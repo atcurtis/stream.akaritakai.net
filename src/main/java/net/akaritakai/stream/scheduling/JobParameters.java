@@ -45,14 +45,52 @@ public final class JobParameters {
             try {
                 entry.setValue(substitutor.replace(value));
             } catch (IllegalArgumentException e) {
-                // Drop the library's "(enableSubstitutionInVariables=true)" note: it means nothing to the reader.
-                String reason = String.valueOf(e.getMessage()).replaceFirst(" \\(enableSubstitutionInVariables=\\w+\\)", "");
-                throw new IllegalArgumentException("Job parameter " + entry.getKey() + ": " + reason, e);
+                throw new IllegalArgumentException("Job parameter " + entry.getKey() + ": " + reason(e), e);
             }
         }
     }
 
+    /**
+     * Expands text as a job parameter value is expanded: scripts' {@code interpolate}. variables is only
+     * read when text refers to localStorage.
+     *
+     * @throws IllegalArgumentException when a reference can't be resolved
+     */
+    public static String interpolate(String text, Supplier<? extends Map<String, ?>> variables) {
+        return interpolate(text, variables, null);
+    }
+
+    /**
+     * As {@link #interpolate(String, Supplier)}, also resolving references without a lookup name
+     * ({@code ${place}}) from values, when it isn't null. Values are used as they are, not expanded again.
+     */
+    public static String interpolate(String text, Supplier<? extends Map<String, ?>> variables,
+                                     Map<String, ?> values) {
+        if (text == null || !text.contains("$")) {
+            return text;
+        }
+        StringLookup bare = values == null ? null : name -> {
+            Object value = values.get(name);
+            return value == null ? null : String.valueOf(value);
+        };
+        try {
+            return substitutor(variables, bare).replace(text);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(reason(e), e);
+        }
+    }
+
+    /** The library's message without its "(enableSubstitutionInVariables=true)" note, which means nothing to the reader. */
+    private static String reason(IllegalArgumentException e) {
+        return String.valueOf(e.getMessage()).replaceFirst(" \\(enableSubstitutionInVariables=\\w+\\)", "");
+    }
+
     static StringSubstitutor substitutor(Supplier<? extends Map<String, ?>> variables) {
+        return substitutor(variables, null);
+    }
+
+    /** bare resolves references without a lookup name; null leaves them unresolvable, as for job parameters. */
+    private static StringSubstitutor substitutor(Supplier<? extends Map<String, ?>> variables, StringLookup bare) {
         Supplier<? extends Map<String, ?>> store = memoize(variables);
         StringLookup localStorage = name -> {
             Object value = store.get().get(name);
@@ -66,7 +104,7 @@ public final class JobParameters {
                 StringLookupFactory.KEY_URL_DECODER, lookups.urlDecoderStringLookup(),
                 StringLookupFactory.KEY_BASE64_ENCODER, lookups.base64EncoderStringLookup(),
                 StringLookupFactory.KEY_BASE64_DECODER, lookups.base64DecoderStringLookup()),
-                null, false);
+                bare, false);
         return new StringSubstitutor(interpolator)
                 .setEnableUndefinedVariableException(true)
                 .setEnableSubstitutionInVariables(true)
