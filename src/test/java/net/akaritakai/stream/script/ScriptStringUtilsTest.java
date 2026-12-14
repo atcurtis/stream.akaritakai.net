@@ -49,8 +49,46 @@ public class ScriptStringUtilsTest {
     }
 
     @Test
+    public void interpolateExpandsVariablesAsJobParametersDo() {
+        assertEquals("next: Rocky IV",
+                output("localStorage.setItem('interp-title', 'Rocky IV'); interpolate('next: ${localStorage:interp-title}')"));
+    }
+
+    @Test
+    public void interpolateSupportsTheOtherLookupsDefaultsNestingAndEscapes() {
+        assertEquals(String.valueOf(java.time.Year.now().getValue()), output("interpolate('${date:yyyy}')"));
+        assertEquals("a+b%26c", output("interpolate('${urlEncoder:a b&c}')"));
+        assertEquals("fallback", output("interpolate('${localStorage:interp-missing:-fallback}')"));
+        assertEquals("Rocky+II",
+                output("localStorage.setItem('interp-nested', 'Rocky II'); interpolate('${urlEncoder:${localStorage:interp-nested}}')"));
+        assertEquals("${literal}", output("interpolate('$${literal}')"));
+        assertEquals("no references", output("interpolate('no references')"));
+    }
+
+    @Test
+    public void interpolateGivesAJavaScriptString() {
+        assertEquals("string", output("typeof interpolate('${date:yyyy}')"));
+    }
+
+    @Test
+    public void interpolateThrowsAnErrorForAnUnresolvedReference() {
+        String message = output("try { interpolate('${localStorage:interp-nope}'); 'no error' }"
+                + " catch (e) { (e instanceof Error) + ' ' + e.message }");
+        assertTrue(message, message.startsWith("true "));
+        assertTrue(message, message.contains("interp-nope"));
+        assertTrue(message, !message.contains("enableSubstitutionInVariables"));
+    }
+
+    @Test
+    public void interpolateDoesNotOfferOtherLookups() {
+        assertEquals("error", output("try { interpolate('${env:PATH}'); 'no error' } catch (e) { 'error' }"));
+    }
+
+    @Test
     public void theHelpersAreThereInEveryRun() {
-        assertEquals("function function", output("typeof stripArticles + ' ' + typeof parseTitleNumber"));
-        assertEquals("function function", output("typeof stripArticles + ' ' + typeof parseTitleNumber"));
+        assertEquals("function function function",
+                output("typeof stripArticles + ' ' + typeof parseTitleNumber + ' ' + typeof interpolate"));
+        assertEquals("function function function",
+                output("typeof stripArticles + ' ' + typeof parseTitleNumber + ' ' + typeof interpolate"));
     }
 }
