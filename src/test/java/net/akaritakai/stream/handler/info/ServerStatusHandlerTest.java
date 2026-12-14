@@ -30,6 +30,8 @@ public class ServerStatusHandlerTest {
     private HttpServer server;
     private HttpClient client;
     private final AtomicInteger samples = new AtomicInteger();
+    /** Whether each sample differs from the last (its uptime counts up), or every sample is the same. */
+    private volatile boolean changing = true;
 
     @Before
     public void setUp() throws Exception {
@@ -38,8 +40,8 @@ public class ServerStatusHandlerTest {
         router.post("/server/status").handler(BodyHandler.create()).handler(new ServerStatusHandler(vertx,
                 request -> "secret".equals(((ServerStatusRequest) request).getKey()),
                 () -> {
-                    samples.incrementAndGet();
-                    return new ServerStats(1, -1, 2, 3, 4, 5, 6, "t");
+                    int n = samples.incrementAndGet();
+                    return new ServerStats(1, -1, 2, 3, 4, 5, changing ? n : 6, "t");
                 }, 50));
         server = vertx.createHttpServer().requestHandler(router).listen(0)
                 .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
@@ -89,6 +91,17 @@ public class ServerStatusHandlerTest {
             JsonNode sample = mapper.readTree(lines[i]);
             assertEquals(3, sample.get("threads").asInt());
         }
+    }
+
+    @Test
+    public void skipsASampleThatIsTheSameAsTheLastOneSent() throws Exception {
+        changing = false;
+        StringBuffer body = new StringBuffer();
+        HttpClientResponse response = post("secret", body);
+        assertEquals(200, response.statusCode());
+        waitUntil("several samples", () -> samples.get() >= 5);
+        assertEquals("{\"heapUsed\":1,\"heapMax\":-1,\"nonHeapUsed\":2,\"threads\":3,\"gcCount\":4,\"gcTimeMs\":5,"
+                + "\"uptimeMs\":6,\"version\":\"t\"}\n", body.toString());
     }
 
     @Test

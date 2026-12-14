@@ -16,7 +16,8 @@ import java.util.function.Supplier;
 
 /**
  * Handles "POST /server/status": once the key checks out, it streams one JSON line of server stats straight
- * away and then every periodMs, until the client goes away.
+ * away and then every periodMs, until the client goes away. A sample whose JSON is the same as the last one
+ * written on this connection isn't written again.
  */
 public class ServerStatusHandler extends AbstractHandler<ServerStatusRequest> {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -48,6 +49,7 @@ public class ServerStatusHandler extends AbstractHandler<ServerStatusRequest> {
 
         AtomicBoolean open = new AtomicBoolean(true);
         long[] timer = {-1};
+        String[] lastSent = {null};
         Runnable close = () -> {
             if (open.compareAndSet(true, false)) {
                 vertx.cancelTimer(timer[0]);
@@ -59,7 +61,12 @@ public class ServerStatusHandler extends AbstractHandler<ServerStatusRequest> {
                 return;
             }
             try {
-                response.write(OBJECT_MAPPER.writeValueAsString(sampler.get()) + "\n").onFailure(e -> close.run());
+                String json = OBJECT_MAPPER.writeValueAsString(sampler.get());
+                if (json.equals(lastSent[0])) {
+                    return;
+                }
+                lastSent[0] = json;
+                response.write(json + "\n").onFailure(e -> close.run());
             } catch (Exception e) {
                 LOG.warn("Couldn't write server status", e);
                 close.run();
