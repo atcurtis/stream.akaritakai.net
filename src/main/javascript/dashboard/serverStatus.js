@@ -52,12 +52,21 @@ export function describeStats(stats) {
 
 /**
  * Calls onSample with each sample as it arrives, and with null when the stream ends, fails or is refused, so
- * stale figures aren't shown; it then reconnects after retryMs. Returns a function that stops following.
+ * stale figures aren't shown; it then reconnects after retryMs. A connection that has sent nothing for staleMs
+ * (three of the server's 5 s periods) is treated as dead, since a silently dropped one never ends on its own.
+ * Returns a function that stops following.
  */
-export function followServerStatus(store, onSample, {fetchImpl = (...args) => fetch(...args), retryMs = 2000} = {}) {
+export function followServerStatus(store, onSample,
+                                   {fetchImpl = (...args) => fetch(...args), retryMs = 2000, staleMs = 15000} = {}) {
   let stopped = false;
   let controller = null;
   let retryTimer = null;
+  let staleTimer = null;
+
+  function watch(current) {
+    clearTimeout(staleTimer);
+    staleTimer = setTimeout(() => current.abort(), staleMs);
+  }
 
   async function read(body) {
     const reader = body.getReader();
@@ -78,6 +87,7 @@ export function followServerStatus(store, onSample, {fetchImpl = (...args) => fe
           continue; // not a sample
         }
         if (!stopped) {
+          watch(controller);
           onSample(sample);
         }
       }
@@ -89,6 +99,7 @@ export function followServerStatus(store, onSample, {fetchImpl = (...args) => fe
       return;
     }
     controller = new AbortController();
+    watch(controller);
     fetchImpl('/server/status', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
@@ -104,6 +115,7 @@ export function followServerStatus(store, onSample, {fetchImpl = (...args) => fe
       })
       .catch(() => {})
       .finally(() => {
+        clearTimeout(staleTimer);
         if (!stopped) {
           onSample(null);
           retryTimer = setTimeout(connect, retryMs);
@@ -115,6 +127,7 @@ export function followServerStatus(store, onSample, {fetchImpl = (...args) => fe
   return () => {
     stopped = true;
     clearTimeout(retryTimer);
+    clearTimeout(staleTimer);
     if (controller) {
       controller.abort();
     }

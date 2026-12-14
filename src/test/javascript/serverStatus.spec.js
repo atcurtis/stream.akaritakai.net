@@ -102,3 +102,12 @@ test('stopAbortsAndDoesNotReconnect', async () => {
   await sleep(50);
   assert.equal(calls.length, 1);
 });
+
+test('emptiesWhenAnOpenStreamGoesQuiet', async () => {
+  const {impl} = fakeFetch([{chunks: ['{"threads":1}\n']}, {chunks: []}]);
+  const seen = [];
+  const stop = followServerStatus(store, sample => seen.push(sample), {fetchImpl: impl, retryMs: 1000, staleMs: 30});
+  await sleep(80);
+  stop();
+  assert.deepEqual(seen.map(s => s && s.threads), [1, null]);
+});
