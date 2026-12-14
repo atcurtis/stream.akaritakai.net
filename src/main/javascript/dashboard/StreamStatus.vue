@@ -5,15 +5,16 @@
       <th scope="row">Stream Status</th>
       <td>{{ streamStatusDescription }}</td>
     </tr>
-    <tr v-if="!streamStopped">
+    <!-- Every row is always shown, so the table doesn't jump as the stream changes state; a row with no data is empty. -->
+    <tr>
       <th scope="row">Media Name</th>
-      <td>{{ mediaName }}</td>
+      <td>{{ mediaNameDescription }}</td>
     </tr>
-    <tr v-if="!streamStopped">
+    <tr>
       <th scope="row">Media Position</th>
       <td>{{ mediaPositionDescription }}</td>
     </tr>
-    <tr v-if="streamStartingSoon">
+    <tr>
       <th scope="row">Stream Starts In</th>
       <td>{{ streamStartInDescription }}</td>
     </tr>
@@ -88,6 +89,10 @@
         } else if (this.streamPaused) {
           return "The stream is paused";
         }
+      },
+      mediaNameDescription() {
+        // the store can keep the last media's name after the stream stops
+        return this.streamStopped ? null : this.mediaName;
       },
       mediaPositionDescription() {
         if (this.live) {
