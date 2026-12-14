@@ -1,5 +1,6 @@
 package net.akaritakai.stream.script;
 
+import io.vertx.core.json.JsonObject;
 import net.akaritakai.stream.scheduling.JobParameters;
 
 import java.util.Map;
@@ -36,9 +37,14 @@ public final class ScriptInterpolator {
         }
     }
 
-    public Result interpolate(String text) {
+    /**
+     * @param values a JSON object of text values for references without a lookup name ({@code ${place}}),
+     *               or null for none
+     */
+    public Result interpolate(String text, String values) {
         try {
-            return new Result(JobParameters.interpolate(text, () -> state), null);
+            Map<String, Object> bare = values == null ? null : new JsonObject(values).getMap();
+            return new Result(JobParameters.interpolate(text, () -> state, bare), null);
         } catch (IllegalArgumentException e) {
             return new Result(null, e.getMessage());
         }
