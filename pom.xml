@@ -6,7 +6,7 @@
 
     <groupId>org.xiphis</groupId>
     <artifactId>xtreme</artifactId>
-    <version>0.8.10</version>
+    <version>0.8.11</version>
     <!--packaging>pom</packaging-->
 
     <properties>
@@ -136,7 +136,7 @@
         <dependency>
             <groupId>io.lindstrom</groupId>
             <artifactId>m3u8-parser</artifactId>
-            <version>0.28</version>
+            <version>0.30</version>
         </dependency>
 
         <dependency>
@@ -191,7 +191,7 @@
             <!-- required by quartz-scheduler -->
             <groupId>com.mchange</groupId>
             <artifactId>c3p0</artifactId>
-            <version>0.14.0</version>
+            <version>0.15.1</version>
             <scope>runtime</scope>
         </dependency>
 
