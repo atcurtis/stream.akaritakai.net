@@ -1,10 +1,10 @@
 package net.akaritakai.stream.streamer;
 
-import io.lindstrom.m3u8.model.MasterPlaylist;
+import io.lindstrom.m3u8.model.MultivariantPlaylist;
 import io.lindstrom.m3u8.model.MediaPlaylist;
 import io.lindstrom.m3u8.model.MediaSegment;
 import io.lindstrom.m3u8.model.Variant;
-import io.lindstrom.m3u8.parser.MasterPlaylistParser;
+import io.lindstrom.m3u8.parser.MultivariantPlaylistParser;
 import io.lindstrom.m3u8.parser.MediaPlaylistParser;
 
 import io.vertx.core.*;
@@ -114,8 +114,8 @@ public class PrefetchMedia {
         }
 
         LOG.info("Prefetch: loading playlist {} (seek {})", masterPlaylistUri, seekTime);
-        MasterPlaylistParser masterParser = new MasterPlaylistParser();
-        MasterPlaylist masterPlaylist = Streamer.join(
+        MultivariantPlaylistParser masterParser = new MultivariantPlaylistParser();
+        MultivariantPlaylist masterPlaylist = Streamer.join(
                 fetchText(httpClient, masterPlaylistUri)
                         .compose(text -> parse(masterParser::readPlaylist, masterPlaylistUri, text))
                         .timeout(PLAYLIST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
