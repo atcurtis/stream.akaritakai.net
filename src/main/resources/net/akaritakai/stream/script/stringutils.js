@@ -45,6 +45,7 @@ var interpolate = (function (interpolator) {
         return String(result.getValue());
     };
 })(__interpolator);
+
 function stripArticles(title) {
     return title.trim().replace(/^(?:a|an|the)\s+/i, '');
 }
