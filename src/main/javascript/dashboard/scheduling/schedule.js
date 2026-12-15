@@ -294,6 +294,11 @@ function jobKeyText(key) {
   return key ? `${key.group || 'DEFAULT'}.${key.name}` : '';
 }
 
+/** A job's name in a list, marked if the server can't load it. */
+export function jobLabel(job) {
+  return jobKeyText(job.key) + (job.error ? ' (unavailable)' : '');
+}
+
 /**
  * Rows for the Jobs table: each job from /quartz/jobs, with its id ("group.name") and whether it is running now
  * (from /quartz/current's jobs), sorted by id.

@@ -30,6 +30,9 @@ public class JobEntry {
 
     boolean interruptible;
 
+    /** Why the job can't be loaded, such as a class this version doesn't have; only its key is then known. */
+    @JsonInclude(JsonInclude.Include.NON_NULL) String error;
+
     @JsonPOJOBuilder(withPrefix = "")
     public static class JobEntryBuilder {
     }

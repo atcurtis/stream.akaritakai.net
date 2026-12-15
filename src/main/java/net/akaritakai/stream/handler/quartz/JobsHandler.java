@@ -36,7 +36,10 @@ public class JobsHandler extends AbstractBlockingHandler<ListJobsRequest> {
             ScheduleManagerMBean manager = Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class);
             List<JobEntry> jobs = new ArrayList<>();
             for (KeyEntry jobKey : manager.getJobKeys(groupPrefix)) {
-                jobs.add(manager.getJobDetail(jobKey));
+                JobEntry job = manager.getJobDetail(jobKey);
+                if (job != null) { // deleted meanwhile
+                    jobs.add(job);
+                }
             }
             return ListJobsResponse.builder().jobs(jobs).build();
         })

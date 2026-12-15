@@ -78,7 +78,7 @@
 <script>
   import {post, errorMessage} from './scheduling/api.js';
   import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
-  import {toCreateTriggerRequest, toTriggerForm, describeSchedule, sameMinuteWarning, todayIn, keyId, DAYS,
+  import {toCreateTriggerRequest, toTriggerForm, describeSchedule, sameMinuteWarning, todayIn, keyId, jobLabel, DAYS,
     DEFAULT_TIME_ZONE, SET_VARIABLES} from './scheduling/schedule.js';
 
   function emptyForm() {
@@ -116,7 +116,7 @@
     },
     computed: {
       jobOptions() {
-        return this.jobs.map(job => ({value: keyId(job.key), text: `${job.key.group || 'DEFAULT'}.${job.key.name}`}));
+        return this.jobs.map(job => ({value: keyId(job.key), text: jobLabel(job), disabled: !!job.error}));
       },
       selectedJob() {
         if (this.editing) {
