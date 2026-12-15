@@ -6,6 +6,7 @@ import org.apache.commons.text.lookup.StringLookupFactory;
 
 import java.time.DateTimeException;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
@@ -34,6 +35,8 @@ import java.util.regex.Pattern;
  */
 public final class JobParameters {
     public static final String LOCAL_STORAGE = "localStorage";
+    /** Only for scripts' interpolate. */
+    public static final String JOB = "job";
     public static final String EPOCH_TIME = "epochTime";
     public static final String DURATION_MILLIS = "durationMillis";
     private static final Pattern DURATION = Pattern.compile("[+-]?[Pp].*");
@@ -60,7 +63,7 @@ public final class JobParameters {
                 continue;
             }
             if (substitutor == null) {
-                substitutor = substitutor(variables, null, epochTime);
+                substitutor = substitutor(variables, null, null, epochTime);
             }
             try {
                 entry.setValue(substitutor.replace(value));
@@ -77,24 +80,22 @@ public final class JobParameters {
      * @throws IllegalArgumentException when a reference can't be resolved
      */
     public static String interpolate(String text, Supplier<? extends Map<String, ?>> variables) {
-        return interpolate(text, variables, null);
+        return interpolate(text, variables, null, null);
     }
 
     /**
      * As {@link #interpolate(String, Supplier)}, also resolving references without a lookup name
-     * ({@code ${place}}) from values, when it isn't null. Values are used as they are, not expanded again.
+     * ({@code ${place}}) from values, and {@code ${job:name}} from jobData, when they aren't null. Values are
+     * used as they are, not expanded again. Parameters themselves have no job lookup, so that one can't refer
+     * to another.
      */
     public static String interpolate(String text, Supplier<? extends Map<String, ?>> variables,
-                                     Map<String, ?> values) {
+                                     Map<String, ?> values, Map<String, ?> jobData) {
         if (text == null || !text.contains("$")) {
             return text;
         }
-        StringLookup bare = values == null ? null : name -> {
-            Object value = values.get(name);
-            return value == null ? null : String.valueOf(value);
-        };
         try {
-            return substitutor(variables, bare, EpochTime.now()).replace(text);
+            return substitutor(variables, mapLookup(values), mapLookup(jobData), EpochTime.now()).replace(text);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(reason(e), e);
         }
@@ -105,16 +106,27 @@ public final class JobParameters {
         return String.valueOf(e.getMessage()).replaceFirst(" \\(enableSubstitutionInVariables=\\w+\\)", "");
     }
 
-    /** bare resolves references without a lookup name; null leaves them unresolvable, as for job parameters. */
+    /** Looks names up in values, as text; null when values is null. */
+    private static StringLookup mapLookup(Map<String, ?> values) {
+        return values == null ? null : name -> {
+            Object value = values.get(name);
+            return value == null ? null : String.valueOf(value);
+        };
+    }
+
+    /**
+     * bare resolves references without a lookup name, and job those to the job lookup; null leaves them
+     * unresolvable, as for job parameters.
+     */
     private static StringSubstitutor substitutor(Supplier<? extends Map<String, ?>> variables, StringLookup bare,
-                                                 EpochTime epochTime) {
+                                                 StringLookup job, EpochTime epochTime) {
         Supplier<? extends Map<String, ?>> store = memoize(variables);
         StringLookup localStorage = name -> {
             Object value = store.get().get(name);
             return value == null ? null : String.valueOf(value);
         };
         StringLookupFactory lookups = StringLookupFactory.INSTANCE;
-        StringLookup interpolator = lookups.interpolatorStringLookup(Map.of(
+        Map<String, StringLookup> named = new HashMap<>(Map.of(
                 LOCAL_STORAGE, localStorage,
                 EPOCH_TIME, millisLookup(EPOCH_TIME, epochTime::parse),
                 DURATION_MILLIS, millisLookup(DURATION_MILLIS, JobParameters::durationMillis),
@@ -122,9 +134,11 @@ public final class JobParameters {
                 StringLookupFactory.KEY_URL_ENCODER, lookups.urlEncoderStringLookup(),
                 StringLookupFactory.KEY_URL_DECODER, lookups.urlDecoderStringLookup(),
                 StringLookupFactory.KEY_BASE64_ENCODER, lookups.base64EncoderStringLookup(),
-                StringLookupFactory.KEY_BASE64_DECODER, lookups.base64DecoderStringLookup()),
-                bare, false);
-        return new StringSubstitutor(interpolator)
+                StringLookupFactory.KEY_BASE64_DECODER, lookups.base64DecoderStringLookup()));
+        if (job != null) {
+            named.put(JOB, job);
+        }
+        return new StringSubstitutor(lookups.interpolatorStringLookup(named, bare, false))
                 .setEnableUndefinedVariableException(true)
                 .setEnableSubstitutionInVariables(true)
                 .setDisableSubstitutionInValues(true);

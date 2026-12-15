@@ -162,6 +162,14 @@ public class JobParametersTest {
         }
     }
 
+    /** Only scripts' interpolate has the job lookup: a parameter can't refer to the job's other parameters. */
+    @Test
+    public void parametersCannotReferToEachOther() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> expand(Map.of("a", "x", "b", "${job:a}")));
+        assertEquals("Job parameter b: Cannot resolve variable 'job:a'.", e.getMessage());
+    }
+
     @Test
     public void unsafeLookupsAreNotAvailable() {
         String[] lookups = {"env:PATH", "sys:user.home", "java:version", "localhost:name",
