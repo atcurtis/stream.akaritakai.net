@@ -24,7 +24,6 @@ import javax.script.*;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
-import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.net.http.HttpClient;
@@ -202,7 +201,7 @@ public class ScriptManager implements ScriptManagerMBean {
             for (String prelude : PRELUDES) {
                 engine.eval(prelude, context);
             }
-            Object result = engine.eval(new StringReader(task.getCode()), context);
+            Object result = ScriptContextFactory.eval(engine, context, task.getCode());
 
             if (result != null) {
                 // A promise result is its settled value, and a rejection fails the run. awaitSync comes from

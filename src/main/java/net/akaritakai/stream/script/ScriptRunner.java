@@ -5,7 +5,6 @@ import io.vertx.core.Vertx;
 import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.quartz.TaskResult;
 import org.mozilla.javascript.Context;
-import org.mozilla.javascript.ContextFactory;
 
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -58,7 +57,7 @@ public final class ScriptRunner {
     }
 
     /** Has Rhino check regularly, while a script runs, whether its time is up. */
-    private static final class Timeout extends ContextFactory {
+    private static final class Timeout extends ScriptContextFactory {
         private static final int INSTRUCTIONS_BETWEEN_CHECKS = 1000;
 
         private final Duration timeout;
@@ -86,15 +85,9 @@ public final class ScriptRunner {
 
         @Override
         protected void onContextCreated(Context context) {
-            context.setLanguageVersion(Context.VERSION_ES6); // as the script engine's own contexts
+            super.onContextCreated(context);
             context.setGenerateObserverCount(true);
             context.setInstructionObserverThreshold(INSTRUCTIONS_BETWEEN_CHECKS);
-        }
-
-        @Override
-        protected boolean hasFeature(Context context, int feature) {
-            return feature == Context.FEATURE_INTEGER_WITHOUT_DECIMAL_PLACE // as the script engine's own contexts
-                    || super.hasFeature(context, feature);
         }
 
         @Override
