@@ -62,7 +62,9 @@ mouse or keyboard.
 **Before zero, nothing else may start playback.** The `error` and
 `fullscreenchange` handlers call `playStream()` today. Before zero, an error
 only attempts recovery, and a fullscreen change does nothing. If the preload is
-still broken at zero, the player is recreated, which is today's behaviour.
+still broken at zero, the source is loaded afresh, which is today's behaviour.
+Broken means nothing is buffered, and either an error was reported or loading
+began more than 10 s ago (hls.js can wait 8 s between silent retries).
 
 **Telemetry.** Quality, position and mute state are not reported until zero, so
 the dashboard doesn't count waiting viewers as watching.
@@ -73,7 +75,7 @@ the dashboard doesn't count waiting viewers as watching.
 |---|---|
 | Stopped or paused | Player is discarded |
 | Different playlist | Player is replaced |
-| Different seek time | Player moves to the new position |
+| Different seek time | Source is reloaded at the new position |
 | Start moved, still within the lead time | Player is kept |
 | Start moved beyond the lead time | Player is discarded and preloads again later |
 
@@ -99,4 +101,5 @@ the dashboard doesn't count waiting viewers as watching.
 
 ## Release
 
-New feature, so the PR bumps the minor version (0.8.21 to 0.9.0 as of writing).
+This reworks how existing playback starts, so the PR bumps the patch version
+(0.8.21 to 0.8.22 as of writing).
