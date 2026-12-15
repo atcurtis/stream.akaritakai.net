@@ -132,7 +132,7 @@ public class ScriptJobInterruptTest {
 
         @Override
         public void close() throws Exception {
-            scheduler.deleteJob(key);
+            TestDatabase.deleteJob(key);
         }
     }
 
