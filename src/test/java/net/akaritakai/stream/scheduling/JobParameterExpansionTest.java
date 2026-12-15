@@ -117,6 +117,34 @@ public class JobParameterExpansionTest {
     }
 
     @Test
+    public void aTimeOfDayCountsFromWhenTheTriggerWasDueInItsTimeZone() throws Exception {
+        // A zone other than the server's.
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault().getRules().getOffset(java.time.Instant.now())
+                .equals(java.time.ZoneOffset.ofHours(9)) ? java.time.ZoneId.of("UTC") : java.time.ZoneId.of("Asia/Tokyo");
+        java.time.ZonedDateTime due = java.time.ZonedDateTime.of(2026, 7, 2, 12, 0, 0, 0, zone);
+        Map<String, Object> data = new java.util.HashMap<>(Map.of("streamName", "${epochTime:12:00}"));
+        Trigger trigger = TriggerBuilder.newTrigger().withIdentity("epochTime", "test")
+                .withSchedule(org.quartz.CronScheduleBuilder.cronSchedule("0 0 12 * * ?")
+                        .inTimeZone(java.util.TimeZone.getTimeZone(zone))).build();
+        JobExecutionContext context = (JobExecutionContext) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{JobExecutionContext.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getTrigger" -> trigger;
+                    case "getScheduledFireTime" -> java.util.Date.from(due.toInstant());
+                    case "getMergedJobDataMap" -> new org.quartz.JobDataMap(data) {
+                        @Override
+                        public Map<String, Object> getWrappedMap() {
+                            return data;
+                        }
+                    };
+                    case "getJobDetail" -> JobBuilder.newJob(RecordingJob.class).withIdentity("epochTime", "test").build();
+                    default -> null;
+                });
+        new RecordingJob().execute(context);
+        assertEquals(String.valueOf(due.toInstant().toEpochMilli()), data.get("streamName"));
+    }
+
+    @Test
     public void aMissingVariableFailsTheRunWithoutRunningTheJob() throws Exception {
         Outcome outcome = fire("${localStorage:noSuchVariable}");
         assertNotNull(outcome.error());

@@ -1,6 +1,7 @@
 package net.akaritakai.stream.scheduling;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,8 @@ import org.quartz.JobExecutionException;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.TriggerBuilder;
+import org.quartz.impl.matchers.KeyMatcher;
+import org.quartz.listeners.JobListenerSupport;
 
 /**
  * A failed job with SchedulerRetryCount set is run again, up to that many times. The tests use the shortest retry
@@ -76,6 +79,43 @@ public class SchedulerRetryListenerTest {
         assertEquals(List.of("${literal}", "${literal}"),
                 runs("fails-escape",
                         Map.of("SchedulerRetryCount", "1", "SchedulerRetryDelay", "500", "p", "$${literal}"), 2));
+    }
+
+    @Test
+    public void aJobWhoseParametersCannotBeExpandedIsNotRetried() throws Exception {
+        Scheduler scheduler = TestDatabase.scheduler();
+        scheduler.getListenerManager().addJobListener(new SchedulerRetryListener());
+        JobKey key = JobKey.jobKey("unexpandable-" + System.nanoTime(), "test");
+        List<JobExecutionException> failures = new CopyOnWriteArrayList<>();
+        scheduler.getListenerManager().addJobListener(new JobListenerSupport() {
+            @Override
+            public String getName() {
+                return key.getName();
+            }
+
+            @Override
+            public void jobWasExecuted(JobExecutionContext context, JobExecutionException jobException) {
+                failures.add(jobException);
+            }
+        }, KeyMatcher.keyEquals(key));
+        try {
+            scheduler.addJob(JobBuilder.newJob(RecordingJob.class).withIdentity(key).storeDurably().build(), true);
+            scheduler.scheduleJob(TriggerBuilder.newTrigger().withIdentity(key.getName(), "test").forJob(key)
+                    .usingJobData("SchedulerRetryCount", "2").usingJobData("SchedulerRetryDelay", "500")
+                    .usingJobData("p", "${durationMillis:nonsense}").startNow().build());
+            scheduler.start();
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (failures.isEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50);
+            }
+            // Long enough for a retry at the 500 ms delay, if one were wrongly scheduled.
+            Thread.sleep(2000);
+            assertEquals(failures.toString(), 1, failures.size());
+            assertTrue(failures.toString(), failures.get(0).getMessage().startsWith("Job parameter p: durationMillis"));
+        } finally {
+            scheduler.getListenerManager().removeJobListener(key.getName());
+            scheduler.deleteJob(key);
+        }
     }
 
     @Test

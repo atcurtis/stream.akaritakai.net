@@ -3,7 +3,9 @@ package net.akaritakai.stream.scheduling.jobs;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.debug.TouchTimer;
+import net.akaritakai.stream.scheduling.EpochTime;
 import net.akaritakai.stream.scheduling.JobParameters;
+import net.akaritakai.stream.scheduling.JobParametersException;
 import net.akaritakai.stream.scheduling.StateStoreMBean;
 import net.akaritakai.stream.scheduling.Utils;
 import org.quartz.Job;
@@ -62,9 +64,9 @@ public abstract class AbstractJob implements Job {
             JobParameters.expand(context.getMergedJobDataMap().getWrappedMap(), () -> {
                 ObjectName name = Utils.get(context.getScheduler(), StateStoreMBean.KEY);
                 return Utils.beanProxy(name != null ? name : stateStoreName, StateStoreMBean.class);
-            });
+            }, EpochTime.of(context));
         } catch (IllegalArgumentException e) {
-            throw new JobExecutionException(e.getMessage(), e, false);
+            throw new JobParametersException(e);
         }
     }
 
