@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {overwritesOtherScript, formatRunResult} from '../../main/javascript/dashboard/scheduling/scripts.js';
+import {overwritesOtherScript, formatRunResult, toTimeoutMs} from '../../main/javascript/dashboard/scheduling/scripts.js';
 
 const saved = [{group: 'DEFAULT', name: 'lineup'}, {group: 'shows', name: 'kuma'}];
 
@@ -46,4 +46,17 @@ test('aFailedRunShowsWhatItPrintedAndTheErrorMessage', () => {
 
 test('aFailedRunWithoutAnExceptionMessageSaysSo', () => {
   assert.equal(formatRunResult({success: false, stdout: null, exception: {}}), 'success: false\nerror: (no message)\n');
+});
+
+test('theTimeoutIsInSecondsAndBlankMeansNoLimit', () => {
+  assert.equal(toTimeoutMs('60'), 60000);
+  assert.equal(toTimeoutMs(' 1.5 '), 1500);
+  assert.equal(toTimeoutMs(''), undefined);
+  assert.equal(toTimeoutMs(undefined), undefined);
+});
+
+test('aTimeoutThatIsNotAPositiveNumberIsInvalid', () => {
+  for (const text of ['0', '-5', 'abc', '0.0001', '1e300']) {
+    assert.equal(toTimeoutMs(text), null, text);
+  }
 });

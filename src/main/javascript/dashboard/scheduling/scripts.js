@@ -12,6 +12,16 @@ export function overwritesOtherScript(key, loadedKey, saved) {
   return saved.some(script => sameKey(script, key));
 }
 
+/** The Script tab's timeout box, in seconds, as milliseconds: undefined (no limit) when blank, null if invalid. */
+export function toTimeoutMs(seconds) {
+  const text = String(seconds == null ? '' : seconds).trim();
+  if (!text) {
+    return undefined;
+  }
+  const ms = Math.round(Number(text) * 1000);
+  return Number.isSafeInteger(ms) && ms > 0 ? ms : null;
+}
+
 // What the server returns for a script whose last statement has no value, such as print(). The script
 // engine has already turned undefined into this string, so a script returning 'undefined' looks the same.
 const NO_VALUE = 'undefined';

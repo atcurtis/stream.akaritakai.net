@@ -6,7 +6,7 @@
 
     <groupId>org.xiphis</groupId>
     <artifactId>xtreme</artifactId>
-    <version>0.8.17</version>
+    <version>0.8.18</version>
     <!--packaging>pom</packaging-->
 
     <properties>
@@ -206,6 +206,12 @@
             <artifactId>rhino-engine</artifactId>
             <version>1.9.2</version>
             <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.mozilla</groupId>
+            <artifactId>rhino</artifactId>
+            <version>1.9.2</version>
         </dependency>
 
         <dependency>

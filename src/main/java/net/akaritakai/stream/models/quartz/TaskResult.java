@@ -10,7 +10,7 @@ import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.telemetry.ExceptionEvent;
 
 @Value
-@Builder
+@Builder(toBuilder = true)
 @JsonDeserialize(builder = TaskResult.TaskResultBuilder.class)
 public class TaskResult {
     @JsonInclude(JsonInclude.Include.NON_NULL) String name;
