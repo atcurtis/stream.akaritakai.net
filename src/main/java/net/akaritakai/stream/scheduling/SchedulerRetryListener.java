@@ -71,6 +71,11 @@ public class SchedulerRetryListener extends JobListenerSupport {
             return;
         }
 
+        if (jobException instanceof JobInterruptedException) {
+            getLog().info("Job {} was interrupted, so it won't be retried", context.getJobDetail().getKey());
+            return;
+        }
+
         Integer maxRetryCount = parseCount(dataMap, RETRY_COUNT_KEY, context);
         if (maxRetryCount == null || maxRetryCount < 1) {
             return;

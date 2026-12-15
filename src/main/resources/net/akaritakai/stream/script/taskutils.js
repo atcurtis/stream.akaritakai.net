@@ -46,7 +46,7 @@ function waitUntilTimeOfDay(targetTimeStr, onTick, pollIntervalMs) {
         }
 
         var sleepTime = Math.min(remainingMs, pollIntervalMs);
-        // we could later make the job Interruptable and use a CountDownLatch.
+        // Interrupting the job, or the Script tab's timeout, wakes this.
         java.lang.Thread.sleep(sleepTime);
     }
 }

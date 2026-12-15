@@ -4,7 +4,6 @@ import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.quartz.TaskResult;
-import org.mozilla.javascript.Context;
 
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -38,70 +37,30 @@ public final class ScriptRunner {
      */
     public Future<TaskResult> run(Supplier<TaskResult> script, Duration timeout) {
         CompletableFuture<TaskResult> ended = new CompletableFuture<>();
-        Timeout limit = timeout == null ? null : new Timeout(timeout);
-        java.util.concurrent.Future<?> running = _threads.submit(() -> {
+        StoppableRun limit = timeout == null ? null : new StoppableRun();
+        _threads.execute(() -> {
             try {
-                ended.complete(limit == null ? script.get() : limit.run(script));
+                ended.complete(limit == null ? script.get() : runWithLimit(limit, script, timeout));
             } catch (Throwable e) {
                 ended.completeExceptionally(e);
             }
         });
         if (limit != null) {
-            long timer = _vertx.setTimer(timeout.toMillis(), id -> {
-                limit.expired = true;
-                running.cancel(true); // wakes a script that is waiting
-            });
+            long timer = _vertx.setTimer(timeout.toMillis(), id -> limit.stop());
             ended.whenComplete((result, error) -> _vertx.cancelTimer(timer));
         }
         return Future.fromCompletionStage(ended, _vertx.getOrCreateContext());
     }
 
-    /** Has Rhino check regularly, while a script runs, whether its time is up. */
-    private static final class Timeout extends ScriptContextFactory {
-        private static final int INSTRUCTIONS_BETWEEN_CHECKS = 1000;
-
-        private final Duration timeout;
-        volatile boolean expired;
-
-        Timeout(Duration timeout) {
-            this.timeout = timeout;
+    private static TaskResult runWithLimit(StoppableRun limit, Supplier<TaskResult> script, Duration timeout) {
+        TaskResult result = limit.run(script);
+        if (!limit.isStopped() || result.isSuccess()) {
+            return result;
         }
-
-        TaskResult run(Supplier<TaskResult> script) {
-            TaskResult result;
-            // The script engine uses the context its thread is already in, rather than making its own.
-            try (Context ignored = enterContext()) {
-                result = script.get();
-            }
-            if (!expired || result.isSuccess()) {
-                return result;
-            }
-            String seconds = String.valueOf(timeout.toMillis() / 1000.0).replaceFirst("\\.0$", "");
-            return result.toBuilder()
-                    .exception(ExceptionConverter.INSTANCE.convert(
-                            new TimeoutException("Timed out after " + seconds + " s")))
-                    .build();
-        }
-
-        @Override
-        protected void onContextCreated(Context context) {
-            super.onContextCreated(context);
-            context.setGenerateObserverCount(true);
-            context.setInstructionObserverThreshold(INSTRUCTIONS_BETWEEN_CHECKS);
-        }
-
-        @Override
-        protected void observeInstructionCount(Context context, int instructions) {
-            if (expired) {
-                throw new TimedOut();
-            }
-        }
-    }
-
-    /** An Error, which scripts can't catch. */
-    private static final class TimedOut extends Error {
-        TimedOut() {
-            super("Timed out");
-        }
+        String seconds = String.valueOf(timeout.toMillis() / 1000.0).replaceFirst("\\.0$", "");
+        return result.toBuilder()
+                .exception(ExceptionConverter.INSTANCE.convert(
+                        new TimeoutException("Timed out after " + seconds + " s")))
+                .build();
     }
 }

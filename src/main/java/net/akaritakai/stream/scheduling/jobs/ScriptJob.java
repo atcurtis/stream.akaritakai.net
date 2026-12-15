@@ -5,8 +5,11 @@ import net.akaritakai.stream.models.quartz.TaskEntry;
 import net.akaritakai.stream.models.quartz.TaskResult;
 import net.akaritakai.stream.models.telemetry.ExceptionEvent;
 import net.akaritakai.stream.models.telemetry.StackTraceEntry;
+import net.akaritakai.stream.scheduling.JobInterruptedException;
 import net.akaritakai.stream.scheduling.Utils;
 import net.akaritakai.stream.script.ScriptManagerMBean;
+import net.akaritakai.stream.script.StoppableRun;
+import org.quartz.InterruptableJob;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionException;
@@ -16,16 +19,19 @@ import java.util.NoSuchElementException;
 
 import static net.akaritakai.stream.config.GlobalNames.scriptManagerName;
 
-public class ScriptJob extends AbstractJob {
+public class ScriptJob extends AbstractJob implements InterruptableJob {
     public static final String SCRIPT_NAME = "scriptName";
     public static final String SCRIPT_GROUP = "scriptGroup";
 
     /** What the job does and the job data it reads; shown on the dashboard. */
     public static final String DESCRIPTION = "Runs a saved script, passing it all the job data."
             + " Parameters: scriptName, the script to run; scriptGroup, its group (default DEFAULT)."
-            + " Without scriptName it runs the script with the job's own name and group.";
+            + " Without scriptName it runs the script with the job's own name and group."
+            + " Interrupting the job stops the script.";
 
     private static ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    private final StoppableRun run = new StoppableRun();
 
     /**
      * The saved script to run: the one the scriptName and scriptGroup parameters name, else the one with
@@ -92,12 +98,20 @@ public class ScriptJob extends AbstractJob {
     }
 
     @Override
+    public void interrupt() {
+        run.stop();
+    }
+
+    @Override
     protected void execute0(JobExecutionContext context) throws Exception {
         ScriptManagerMBean scriptManager = Utils.beanProxy(scriptManagerName, ScriptManagerMBean.class);
         JobKey script = scriptKey(context.getJobDetail().getKey(), context.getMergedJobDataMap());
         TaskEntry task = loadScript(scriptManager, script);
 
-        TaskResult result = scriptManager.executeTask(task, context.getMergedJobDataMap());
+        TaskResult result = run.run(() -> scriptManager.executeTask(task, context.getMergedJobDataMap()));
+        if (run.isStopped() && !result.isSuccess()) {
+            throw new JobInterruptedException("Script " + script + " was interrupted");
+        }
         checkResult(result, script);
 
         if (result.getOutputClassName() != null) {
