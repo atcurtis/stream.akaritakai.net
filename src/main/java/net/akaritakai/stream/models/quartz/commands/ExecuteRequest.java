@@ -19,6 +19,10 @@ public class ExecuteRequest {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     TaskEntry task;
 
+    /** How long the script may run, in milliseconds; missing means no limit. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    Long timeoutMs;
+
     @JsonPOJOBuilder(withPrefix = "")
     public static class ExecuteRequestBuilder {
     }
