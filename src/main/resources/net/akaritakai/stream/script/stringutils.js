@@ -1,7 +1,9 @@
 // Runs before each script: Adds helpful functions for scripts
 
 // Expands ${...} references in text exactly as job parameter values are expanded: ${localStorage:name},
-// ${date:yyyy-MM-dd}, ${urlEncoder:...}, ${urlDecoder:...}, ${base64Encoder:...}, ${base64Decoder:...};
+// ${date:yyyy-MM-dd}, ${urlEncoder:...}, ${urlDecoder:...}, ${base64Encoder:...}, ${base64Decoder:...},
+// ${epochTime:17:00} or ${epochTime:PT5M} (epoch milliseconds; here from now, in the server's time zone),
+// ${durationMillis:PT1M30S} (a duration in milliseconds). Only here, ${job:name} is the job's parameter;
 // ${name:-default} gives a default, references nest, and $${...} is a literal ${...}. Given values (an
 // object, or a Java map such as job), a reference with no lookup name, ${place}, is that value as text:
 // interpolate('Hello ${place}', {place: 'World'}). A null or undefined value counts as missing. Throws an

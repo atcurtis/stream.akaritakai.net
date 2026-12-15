@@ -7,14 +7,18 @@ import java.util.Map;
 
 /**
  * Expands {@code ${...}} references for scripts exactly as job parameter values are expanded (see
- * {@link JobParameters}), over the same variables as the script's localStorage. Bound as
+ * {@link JobParameters}), over the same variables as the script's localStorage, plus {@code ${job:name}} for
+ * the job's parameters. Bound as
  * {@code __interpolator} until stringutils.js wraps it as the script-facing {@code interpolate(text)}.
  */
 public final class ScriptInterpolator {
     private final Map<String, Object> state;
+    private final Map<String, Object> jobData;
 
-    public ScriptInterpolator(Map<String, Object> state) {
+    /** @param jobData the script's {@code job}; may be null */
+    public ScriptInterpolator(Map<String, Object> state, Map<String, Object> jobData) {
         this.state = state;
+        this.jobData = jobData;
     }
 
     /** The expanded text, or why it couldn't be expanded. */
@@ -44,7 +48,7 @@ public final class ScriptInterpolator {
     public Result interpolate(String text, String values) {
         try {
             Map<String, Object> bare = values == null ? null : new JsonObject(values).getMap();
-            return new Result(JobParameters.interpolate(text, () -> state, bare), null);
+            return new Result(JobParameters.interpolate(text, () -> state, bare, jobData), null);
         } catch (IllegalArgumentException e) {
             return new Result(null, e.getMessage());
         }

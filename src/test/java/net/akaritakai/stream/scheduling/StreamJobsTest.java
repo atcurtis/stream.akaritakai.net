@@ -174,6 +174,18 @@ public class StreamJobsTest {
     }
 
     @Test
+    public void streamPrefetchReadsItsSeekTimeAsADuration() throws Exception {
+        FakeStreamer streamer = new FakeStreamer();
+
+        JobExecutionException failure = runJob(streamer, "streamPrefetchDuration",
+                JobBuilder.newJob(StreamPrefetchJob.class).withIdentity(JobKey.jobKey("StreamPrefetch-duration", "test"))
+                        .usingJobData("streamName", "clip").usingJobData("seekTime", "PT1M30S"));
+
+        assertNull("job failed: " + failure, failure);
+        assertEquals(Duration.ofSeconds(90), streamer.prefetched.get(1, TimeUnit.SECONDS).getSeekTime());
+    }
+
+    @Test
     public void streamPrefetchWithoutSeekTimeStartsAtTheBeginning() throws Exception {
         FakeStreamer streamer = new FakeStreamer();
 

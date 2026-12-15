@@ -21,8 +21,12 @@ public class ScriptStringUtilsTest {
             new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
 
     private static String output(String code) {
+        return output(code, Map.of());
+    }
+
+    private static String output(String code, Map<String, Object> job) {
         TaskResult result = MANAGER.executeTask(TaskEntry.builder().name("strings-" + UUID.randomUUID()).group("test")
-                .code(code).build(), Map.of());
+                .code(code).build(), job);
         assertTrue("script failed: " + result.getException(), result.isSuccess());
         return result.getOutput();
     }
@@ -52,6 +56,38 @@ public class ScriptStringUtilsTest {
     public void interpolateExpandsVariablesAsJobParametersDo() {
         assertEquals("next: Rocky IV",
                 output("localStorage.setItem('interp-title', 'Rocky IV'); interpolate('next: ${localStorage:interp-title}')"));
+    }
+
+    @Test
+    public void interpolateReadsTheJobsParameters() {
+        Map<String, Object> job = new HashMap<>(Map.of("show", "Rocky IV", "startTime", "17:00", "episode", 4,
+                "wait", "PT5M", "tricky", "${job:show}"));
+        assertEquals("Rocky IV (4) at 17:00", output("interpolate('${job:show} (${job:episode}) at ${job:startTime}')", job));
+        assertEquals("300000", output("interpolate('${durationMillis:${job:wait}}')", job));
+        assertEquals("someone", output("interpolate('${job:host:-someone}')", job));
+        assertEquals("Rocky IV in Tokyo", output("interpolate('${job:show} in ${place}', {place: 'Tokyo'})", job));
+        assertEquals("a value is used as it is", "${job:show}", output("interpolate('${job:tricky}')", job));
+        assertEquals("Rocky V", output("job.put('show', 'Rocky V'); interpolate('${job:show}')", job));
+    }
+
+    @Test
+    public void interpolateThrowsForAJobParameterThatIsNotThere() {
+        String code = "try { interpolate('${job:nope}'); } catch (e) { e.message; }";
+        assertEquals("Cannot resolve variable 'job:nope'.", output(code, Map.of("show", "Rocky")));
+        assertEquals("Cannot resolve variable 'job:nope'.", output(code, null));
+    }
+
+    @Test
+    public void interpolateReadsDurations() {
+        assertEquals("300000", output("interpolate('${durationMillis:PT5M}')"));
+    }
+
+    @Test
+    public void interpolateReadsEpochTimes() {
+        long before = System.currentTimeMillis();
+        long later = Long.parseLong(output("interpolate('${epochTime:PT5M}')")) - 300_000;
+        assertTrue(later >= before && later <= System.currentTimeMillis());
+        assertEquals("0", output("String(new Date(Number(interpolate('${epochTime:17:00}'))).getSeconds())"));
     }
 
     @Test

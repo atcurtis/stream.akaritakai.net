@@ -18,6 +18,7 @@ import java.util.Date;
  *   after it, which {@link #jobWasExecuted} reads. An unreadable value counts as 0: the run goes ahead, but it
  *   won't be retried again.</li>
  * </ul>
+ * A job that never ran because a {@code ${...}} reference in its parameters couldn't be expanded isn't retried.
  * Both counts and the delay are read after the job's ${...} parameters are expanded, so they may come from
  * variables, e.g. {@code ${localStorage:retryDelay}}. A retry starts from the failed trigger's own, unexpanded
  * job data, so it reads variables afresh. Job data values are Strings (the job store uses properties), so the
@@ -62,6 +63,11 @@ public class SchedulerRetryListener extends JobListenerSupport {
         JobDataMap dataMap = context.getMergedJobDataMap();
 
         if (jobException == null || !dataMap.containsKey(RETRY_COUNT_KEY)) {
+            return;
+        }
+        if (jobException instanceof JobParametersException) {
+            getLog().warn("Job {} didn't run, so it won't be retried: {}",
+                    context.getJobDetail().getKey(), jobException.getMessage());
             return;
         }
 
