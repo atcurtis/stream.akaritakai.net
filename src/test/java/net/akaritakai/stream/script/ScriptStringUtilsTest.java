@@ -55,6 +55,19 @@ public class ScriptStringUtilsTest {
     }
 
     @Test
+    public void interpolateReadsDurations() {
+        assertEquals("300000", output("interpolate('${durationMillis:PT5M}')"));
+    }
+
+    @Test
+    public void interpolateReadsEpochTimes() {
+        long before = System.currentTimeMillis();
+        long later = Long.parseLong(output("interpolate('${epochTime:PT5M}')")) - 300_000;
+        assertTrue(later >= before && later <= System.currentTimeMillis());
+        assertEquals("0", output("String(new Date(Number(interpolate('${epochTime:17:00}'))).getSeconds())"));
+    }
+
+    @Test
     public void interpolateSupportsTheOtherLookupsDefaultsNestingAndEscapes() {
         assertEquals(String.valueOf(java.time.Year.now().getValue()), output("interpolate('${date:yyyy}')"));
         assertEquals("a+b%26c", output("interpolate('${urlEncoder:a b&c}')"));

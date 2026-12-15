@@ -4,8 +4,12 @@ import org.apache.commons.text.StringSubstitutor;
 import org.apache.commons.text.lookup.StringLookup;
 import org.apache.commons.text.lookup.StringLookupFactory;
 
+import java.time.DateTimeException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
+import java.util.regex.Pattern;
 
 /**
  * Expands {@code ${...}} references in a job's parameters when it runs, e.g.
@@ -13,6 +17,13 @@ import java.util.function.Supplier;
  * <ul>
  *   <li>{@code localStorage:name} - a persistent variable (the dashboard's Variables, scripts' localStorage)</li>
  *   <li>{@code date:pattern} - the current server time, e.g. {@code ${date:yyyy-MM-dd}}</li>
+ *   <li>{@code epochTime:time} - a time as epoch milliseconds: a time of day, {@code ${epochTime:17:00}}, the
+ *   next one from when the job's trigger was due, in the trigger's time zone (for scripts, from now, in the
+ *   server's); a duration from now, {@code ${epochTime:PT5M}}; or epoch milliseconds, unchanged. See
+ *   {@link EpochTime}. A duration before now needs a space, {@code ${epochTime: -PT5M}}, as {@code :-} starts
+ *   a default</li>
+ *   <li>{@code durationMillis:duration} - an ISO-8601 duration, {@code ${durationMillis:PT1M30S}}, as
+ *   milliseconds; or milliseconds, unchanged. A negative one needs the same space</li>
  *   <li>{@code urlEncoder:text}, {@code urlDecoder:text}, {@code base64Encoder:text}, {@code base64Decoder:text}</li>
  * </ul>
  * Lookup names ignore case and nest ({@code ${urlEncoder:${localStorage:title}}}); {@code ${name:-default}}
@@ -23,24 +34,33 @@ import java.util.function.Supplier;
  */
 public final class JobParameters {
     public static final String LOCAL_STORAGE = "localStorage";
+    public static final String EPOCH_TIME = "epochTime";
+    public static final String DURATION_MILLIS = "durationMillis";
+    private static final Pattern DURATION = Pattern.compile("[+-]?[Pp].*");
 
     private JobParameters() {
     }
 
+    /** As {@link #expand(Map, Supplier, EpochTime)}, with times of day counting from now. */
+    public static void expand(Map<String, Object> data, Supplier<? extends Map<String, ?>> variables) {
+        expand(data, variables, EpochTime.now());
+    }
+
     /**
      * Expands every String value of data in place; keys and other values are left alone. variables is
-     * only read when a value refers to localStorage.
+     * only read when a value refers to localStorage. epochTime is what times of day count from.
      *
      * @throws IllegalArgumentException naming the parameter, when a reference can't be resolved
      */
-    public static void expand(Map<String, Object> data, Supplier<? extends Map<String, ?>> variables) {
+    public static void expand(Map<String, Object> data, Supplier<? extends Map<String, ?>> variables,
+                              EpochTime epochTime) {
         StringSubstitutor substitutor = null;
         for (Map.Entry<String, Object> entry : data.entrySet()) {
             if (!(entry.getValue() instanceof String value) || !value.contains("$")) {
                 continue;
             }
             if (substitutor == null) {
-                substitutor = substitutor(variables);
+                substitutor = substitutor(variables, null, epochTime);
             }
             try {
                 entry.setValue(substitutor.replace(value));
@@ -74,7 +94,7 @@ public final class JobParameters {
             return value == null ? null : String.valueOf(value);
         };
         try {
-            return substitutor(variables, bare).replace(text);
+            return substitutor(variables, bare, EpochTime.now()).replace(text);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(reason(e), e);
         }
@@ -85,12 +105,9 @@ public final class JobParameters {
         return String.valueOf(e.getMessage()).replaceFirst(" \\(enableSubstitutionInVariables=\\w+\\)", "");
     }
 
-    static StringSubstitutor substitutor(Supplier<? extends Map<String, ?>> variables) {
-        return substitutor(variables, null);
-    }
-
     /** bare resolves references without a lookup name; null leaves them unresolvable, as for job parameters. */
-    private static StringSubstitutor substitutor(Supplier<? extends Map<String, ?>> variables, StringLookup bare) {
+    private static StringSubstitutor substitutor(Supplier<? extends Map<String, ?>> variables, StringLookup bare,
+                                                 EpochTime epochTime) {
         Supplier<? extends Map<String, ?>> store = memoize(variables);
         StringLookup localStorage = name -> {
             Object value = store.get().get(name);
@@ -99,6 +116,8 @@ public final class JobParameters {
         StringLookupFactory lookups = StringLookupFactory.INSTANCE;
         StringLookup interpolator = lookups.interpolatorStringLookup(Map.of(
                 LOCAL_STORAGE, localStorage,
+                EPOCH_TIME, millisLookup(EPOCH_TIME, epochTime::parse),
+                DURATION_MILLIS, millisLookup(DURATION_MILLIS, JobParameters::durationMillis),
                 StringLookupFactory.KEY_DATE, lookups.dateStringLookup(),
                 StringLookupFactory.KEY_URL_ENCODER, lookups.urlEncoderStringLookup(),
                 StringLookupFactory.KEY_URL_DECODER, lookups.urlDecoderStringLookup(),
@@ -109,6 +128,32 @@ public final class JobParameters {
                 .setEnableUndefinedVariableException(true)
                 .setEnableSubstitutionInVariables(true)
                 .setDisableSubstitutionInValues(true);
+    }
+
+    /**
+     * Reads an ISO-8601 duration, such as PT1M30S, or a number of milliseconds, as milliseconds.
+     *
+     * @throws IllegalArgumentException saying what value may be, when it can't be read
+     */
+    public static long durationMillis(String value) {
+        String duration = value.trim();
+        try {
+            return DURATION.matcher(duration).matches()
+                    ? Duration.parse(duration).toMillis() : Long.parseLong(duration);
+        } catch (DateTimeException | ArithmeticException | NumberFormatException e) {
+            throw new IllegalArgumentException("\"" + value + "\" is not a duration (PT1M30S) or milliseconds", e);
+        }
+    }
+
+    /** A lookup giving parser's result, naming the lookup in its errors. */
+    private static StringLookup millisLookup(String name, ToLongFunction<String> parser) {
+        return value -> {
+            try {
+                return String.valueOf(parser.applyAsLong(value));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(name + " " + e.getMessage(), e);
+            }
+        };
     }
 
     private static <T> Supplier<T> memoize(Supplier<T> supplier) {

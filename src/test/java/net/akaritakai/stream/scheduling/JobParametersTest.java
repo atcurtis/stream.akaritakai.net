@@ -5,6 +5,8 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,6 +16,8 @@ import org.junit.experimental.categories.Category;
 
 @Category(UnitTests.class)
 public class JobParametersTest {
+
+    private static final ZonedDateTime FIVE_PM = ZonedDateTime.of(2026, 7, 2, 17, 0, 0, 0, ZoneId.of("Asia/Tokyo"));
 
     private final Map<String, Object> vars = new HashMap<>(Map.of(
             "nextEpisode", "Kuma EP 7", "count", 5L, "live", Boolean.TRUE, "tricky", "${localStorage:count}"));
@@ -83,6 +87,79 @@ public class JobParametersTest {
         String got = expand("${date:yyyy-MM-dd}");
         String after = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
         assertTrue(got, got.equals(before) || got.equals(after));
+    }
+
+    /** What text expands to in a run due at 17:00 in Tokyo. */
+    private String expandAtFivePm(String text) {
+        Map<String, Object> data = new HashMap<>(Map.of("p", text));
+        JobParameters.expand(data, () -> vars, new EpochTime(FIVE_PM.toInstant(), FIVE_PM.getZone()));
+        return (String) data.get("p");
+    }
+
+    private static String millis(ZonedDateTime time) {
+        return String.valueOf(time.toInstant().toEpochMilli());
+    }
+
+    @Test
+    public void epochTimeReadsATimeOfDayFromWhenTheRunWasDue() {
+        assertEquals(millis(FIVE_PM), expandAtFivePm("${epochTime:17:00}"));
+        assertEquals(millis(FIVE_PM.plusSeconds(30)), expandAtFivePm("${epochTime:17:00:30}"));
+        assertEquals(millis(FIVE_PM.plusDays(1).minusHours(8)), expandAtFivePm("${epochTime:9:00}"));
+        assertEquals("<t:" + millis(FIVE_PM) + ">", expandAtFivePm("<t:${epochTime:17:00}>"));
+    }
+
+    @Test
+    public void epochTimeReadsDurationsAndEpochMilliseconds() {
+        long before = System.currentTimeMillis();
+        long later = Long.parseLong(expandAtFivePm("${epochTime:PT5M}"));
+        // A space keeps the minus sign from being read as the start of a default, ":-".
+        long earlier = Long.parseLong(expandAtFivePm("${epochTime: -PT5M}"));
+        long after = System.currentTimeMillis();
+        assertTrue(later - 300_000 >= before && later - 300_000 <= after);
+        assertTrue(earlier + 300_000 >= before && earlier + 300_000 <= after);
+        assertEquals("1700000000000", expandAtFivePm("${epochTime:1700000000000}"));
+    }
+
+    @Test
+    public void epochTimeReadsAVariablesValue() {
+        vars.put("showTime", "18:30");
+        assertEquals(millis(FIVE_PM.plusMinutes(90)), expandAtFivePm("${epochTime:${localStorage:showTime}}"));
+        assertEquals(millis(FIVE_PM.plusHours(2)), expandAtFivePm("${epochTime:${localStorage:nope:-19:00}}"));
+    }
+
+    @Test
+    public void epochTimeRejectsWhatItCannotRead() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> expandAtFivePm("${epochTime:5 o'clock}"));
+        assertTrue(e.getMessage(), e.getMessage().startsWith("Job parameter p: epochTime \"5 o'clock\" is not a"));
+    }
+
+    @Test
+    public void durationMillisReadsIsoDurationsAndMilliseconds() {
+        assertEquals("300000", expand("${durationMillis:PT5M}"));
+        assertEquals("5400000", expand("${durationMillis:PT1H30M}"));
+        assertEquals("1500", expand("${durationMillis: pt1.5s }"));
+        assertEquals("86400000", expand("${durationMillis:P1D}"));
+        assertEquals("25000", expand("${durationMillis:25000}"));
+        // A space keeps the minus sign from being read as the start of a default, ":-".
+        assertEquals("-300000", expand("${durationMillis: -PT5M}"));
+    }
+
+    @Test
+    public void durationMillisReadsAVariablesValue() {
+        vars.put("intro", "PT1M30S");
+        assertEquals("90000", expand("${durationMillis:${localStorage:intro}}"));
+        assertEquals("3000", expand("${durationMillis:${localStorage:nope:-PT3S}}"));
+    }
+
+    @Test
+    public void durationMillisRejectsWhatItCannotRead() {
+        for (String text : new String[]{"5 minutes", "17:00", "PT", "1.5", "P99999999999999D", "99999999999999999999"}) {
+            IllegalArgumentException e = assertThrows(text, IllegalArgumentException.class,
+                    () -> expand("${durationMillis:" + text + "}"));
+            assertTrue(e.getMessage(), e.getMessage().startsWith(
+                    "Job parameter p: durationMillis \"" + text + "\" is not a duration"));
+        }
     }
 
     @Test
