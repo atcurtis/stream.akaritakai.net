@@ -186,7 +186,7 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("fetch", new ScriptFetch(_fetchConfig, _fetchSites, _httpClient, log));
         Map<String, Object> variables = _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class);
         scope.put("localStorage", new ScriptStorage(variables, log));
-        scope.put("__interpolator", new ScriptInterpolator(variables));
+        scope.put("__interpolator", new ScriptInterpolator(variables, jobData));
 
         expose(scope, "chat", chatManagerName, ChatManagerMBean.class);
         expose(scope, "streamer", streamerName, StreamerMBean.class);
