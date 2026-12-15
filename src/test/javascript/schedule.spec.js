@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, toTriggerForm, toJobForm, toUpdateJobRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded, jobRows}
+import {toCreateTriggerRequest, toTriggerForm, toJobForm, toUpdateJobRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded, jobRows, jobLabel}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -213,6 +213,11 @@ test('jobRowsKeepOpenDetailsAcrossARefresh', () => {
   const before = jobRows([{key: {name: 'ChatSend', group: 'DEFAULT'}}], []).map(r => ({...r, _showDetails: true}));
   const after = keepExpanded(before, jobRows([{key: {name: 'ChatSend', group: 'DEFAULT'}}], []));
   assert.equal(after[0]._showDetails, true);
+});
+
+test('jobLabelMarksAJobThatCannotBeLoaded', () => {
+  assert.equal(jobLabel({key: {name: 'ChatSend'}}), 'DEFAULT.ChatSend');
+  assert.equal(jobLabel({key: {name: 'New', group: 'g'}, error: 'class not found'}), 'g.New (unavailable)');
 });
 
 /** What /quartz/triggers reports for a trigger made from a create request. */

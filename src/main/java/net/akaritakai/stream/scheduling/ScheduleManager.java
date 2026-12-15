@@ -236,7 +236,27 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
 
     @Override
     public JobEntry getJobDetail(KeyEntry jobKey) throws SchedulerException {
-        return jobEntry(_scheduler.getJobDetail(jobKey(jobKey)));
+        return jobEntry(_scheduler, jobKey(jobKey));
+    }
+
+    /**
+     * The job, or null if there is none (any more). A job whose class this version doesn't have, as after going
+     * back to an older version, is described by its key and an error.
+     */
+    static JobEntry jobEntry(Scheduler scheduler, JobKey key) throws SchedulerException {
+        JobDetail detail;
+        try {
+            detail = scheduler.getJobDetail(key);
+        } catch (JobPersistenceException e) {
+            if (!(e.getCause() instanceof ClassNotFoundException)) {
+                throw e;
+            }
+            return JobEntry.builder()
+                    .key(keyEntry(key))
+                    .error("This version has no class " + e.getCause().getMessage())
+                    .build();
+        }
+        return detail == null ? null : jobEntry(detail);
     }
 
     private static JobEntry jobEntry(JobDetail detail) {

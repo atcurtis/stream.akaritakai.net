@@ -10,23 +10,31 @@
       <template #cell(job)="data">
         <b-link @click="data.toggleDetails">{{ data.item.id }}</b-link>
       </template>
-      <template #cell(clazz)="data">{{ shortClass(data.value) }}</template>
+      <template #cell(clazz)="data">
+        <b-badge v-if="data.item.error" variant="danger" :title="data.item.error">unavailable</b-badge>
+        <template v-else>{{ shortClass(data.value) }}</template>
+      </template>
       <template #cell(running)="data">
         <b-badge v-if="data.item.running" variant="info">running</b-badge>
       </template>
       <template #cell(actions)="data">
-        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run</b-button>
-        <b-button size="sm" variant="outline-secondary" class="mr-1"
-                  @click="act('/quartz/job/pause', data.item, 'Paused')">Pause</b-button>
-        <b-button size="sm" variant="outline-success" class="mr-1"
-                  @click="act('/quartz/job/resume', data.item, 'Resumed')">Resume</b-button>
-        <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
-                  @click="interrupt(data.item)">Interrupt</b-button>
-        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openEdit(data.item)">Edit</b-button>
+        <template v-if="!data.item.error">
+          <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run</b-button>
+          <b-button size="sm" variant="outline-secondary" class="mr-1"
+                    @click="act('/quartz/job/pause', data.item, 'Paused')">Pause</b-button>
+          <b-button size="sm" variant="outline-success" class="mr-1"
+                    @click="act('/quartz/job/resume', data.item, 'Resumed')">Resume</b-button>
+          <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
+                    @click="interrupt(data.item)">Interrupt</b-button>
+          <b-button size="sm" variant="outline-primary" class="mr-1" @click="openEdit(data.item)">Edit</b-button>
+        </template>
         <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
       <template #row-details="data">
-        <dl class="row mb-0 small">
+        <p v-if="data.item.error" class="mb-0 small">
+          {{ data.item.error }}, so the job can't run. Upgrade the server, or delete the job and its triggers.
+        </p>
+        <dl v-else class="row mb-0 small">
           <dt class="col-sm-2">Description</dt><dd class="col-sm-10">{{ data.item.description || '—' }}</dd>
           <dt class="col-sm-2">Job data</dt>
           <dd class="col-sm-10 monospace">{{ JSON.stringify(data.item.jobDataMap || {}) }}</dd>
