@@ -31,6 +31,9 @@ public abstract class AbstractCommand {
     }
 
     protected URI uri(String path, String query) throws URISyntaxException {
+        if (opt.isSslApi() && !opt.isSslEnabled()) {
+            throw new IllegalStateException("--sslApi needs HTTPS, but sslPort is " + opt.sslPort);
+        }
         return new URI(opt.isSslApi() ? "https" : "http", null, opt.host, opt.isSslApi() ? opt.sslPort : opt.port, path, query, null);
     }
 

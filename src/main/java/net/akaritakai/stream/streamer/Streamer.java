@@ -31,6 +31,7 @@ import net.akaritakai.stream.models.stream.StreamMetadata;
 import net.akaritakai.stream.models.stream.StreamState;
 import net.akaritakai.stream.models.stream.StreamStateType;
 import net.akaritakai.stream.models.stream.request.StreamResumeRequest;
+import net.akaritakai.stream.models.stream.request.StreamPrefetchRequest;
 import net.akaritakai.stream.models.stream.request.StreamStartRequest;
 import net.akaritakai.stream.scheduling.ScheduleManagerMBean;
 import net.akaritakai.stream.scheduling.Utils;
@@ -72,6 +73,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   public static void register(Vertx vertx, RouterHelper router, CheckAuth auth, ObjectName streamerName) {
     router.registerGetHandler("/stream/status", new StreamStatusHandler(vertx));
     router.registerPostApiHandler("/stream/start", new StartCommandHandler(auth, vertx));
+    router.registerPostApiHandler("/stream/prefetch", new PrefetchCommandHandler(auth, vertx));
     router.registerPostApiHandler("/stream/stop", new StopCommandHandler(auth, vertx));
     router.registerPostApiHandler("/stream/pause", new PauseCommandHandler(auth, vertx));
     router.registerPostApiHandler("/stream/resume", new ResumeCommandHandler(auth, vertx));
@@ -103,10 +105,6 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
 
     StreamMetadata metadata = join(_client.getMetadata(request.getName()));
 
-    if (_prefetcher != null) {
-      _prefetcher.prefetch(metadata.getPlaylist());
-    }
-
     // Use the request provided delay or none at all
     Duration delay = Optional.ofNullable(request.getDelay()).orElse(Duration.ZERO);
     LOG.info("delay={}", delay);
@@ -135,6 +133,14 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
     StreamState newState = builder.build();
 
     setState(newState);
+  }
+
+  @Override
+  public void prefetchStream(@Nonnull StreamPrefetchRequest request) {
+    LOG.info("Got request to prefetch: {}", request);
+    StreamMetadata metadata = join(_client.getMetadata(request.getName()));
+    // A live stream has no fixed segments to seek into
+    _prefetcher.prefetch(metadata.getPlaylist(), metadata.isLive() ? null : request.getSeekTime());
   }
 
   @Override

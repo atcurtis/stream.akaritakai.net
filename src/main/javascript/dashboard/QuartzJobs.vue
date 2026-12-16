@@ -7,31 +7,47 @@
     </div>
     <b-table small striped hover head-variant="light" :fields="fields" :items="jobs" :busy="loading"
              show-empty empty-text="No jobs" primary-key="id">
-      <template #cell(job)="data">{{ data.item.id }}</template>
-      <template #cell(clazz)="data">{{ shortClass(data.value) }}</template>
-      <template #cell(jobDataMap)="data">
-        <span class="monospace small">{{ dataText(data.value) }}</span>
+      <template #cell(job)="data">
+        <b-link @click="data.toggleDetails">{{ data.item.id }}</b-link>
+      </template>
+      <template #cell(clazz)="data">
+        <b-badge v-if="data.item.error" variant="danger" :title="data.item.error">unavailable</b-badge>
+        <template v-else>{{ shortClass(data.value) }}</template>
       </template>
       <template #cell(running)="data">
         <b-badge v-if="data.item.running" variant="info">running</b-badge>
       </template>
       <template #cell(actions)="data">
-        <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run</b-button>
-        <b-button size="sm" variant="outline-secondary" class="mr-1"
-                  @click="act('/quartz/job/pause', data.item, 'Paused')">Pause</b-button>
-        <b-button size="sm" variant="outline-success" class="mr-1"
-                  @click="act('/quartz/job/resume', data.item, 'Resumed')">Resume</b-button>
-        <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
-                  @click="interrupt(data.item)">Interrupt</b-button>
+        <template v-if="!data.item.error">
+          <b-button size="sm" variant="outline-primary" class="mr-1" @click="openRun(data.item)">Run</b-button>
+          <b-button size="sm" variant="outline-secondary" class="mr-1"
+                    @click="act('/quartz/job/pause', data.item, 'Paused')">Pause</b-button>
+          <b-button size="sm" variant="outline-success" class="mr-1"
+                    @click="act('/quartz/job/resume', data.item, 'Resumed')">Resume</b-button>
+          <b-button v-if="data.item.interruptible" size="sm" variant="outline-warning" class="mr-1"
+                    @click="interrupt(data.item)">Interrupt</b-button>
+          <b-button size="sm" variant="outline-primary" class="mr-1" @click="openEdit(data.item)">Edit</b-button>
+        </template>
         <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
+      </template>
+      <template #row-details="data">
+        <p v-if="data.item.error" class="mb-0 small">
+          {{ data.item.error }}, so the job can't run. Upgrade the server, or delete the job and its triggers.
+        </p>
+        <dl v-else class="row mb-0 small">
+          <dt class="col-sm-2">Description</dt><dd class="col-sm-10">{{ data.item.description || '—' }}</dd>
+          <dt class="col-sm-2">Job data</dt>
+          <dd class="col-sm-10 monospace">{{ JSON.stringify(data.item.jobDataMap || {}) }}</dd>
+          <dt class="col-sm-2">Options</dt><dd class="col-sm-10">{{ jobOptions(data.item) }}</dd>
+        </dl>
       </template>
     </b-table>
 
     <b-modal ref="run" :title="`Run ${runJob ? runJob.id : ''} now`" ok-title="Run" @ok="run">
-      <p class="small text-muted">Optional job data for this run.</p>
+      <p class="small text-muted">Optional job data for this run. {{ jobDataHint }}</p>
       <div v-for="(row, index) in runData" :key="index" class="d-flex mb-1">
         <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-        <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+        <textarea v-model="row.value" placeholder="value" :rows="valueRows(row.value)" v-fit-content class="form-control mr-1"></textarea>
         <b-button variant="outline-danger" @click="runData.splice(index, 1)">✕</b-button>
       </div>
       <b-button size="sm" variant="outline-secondary" @click="runData.push({key: '', value: ''})">Add</b-button>
@@ -45,20 +61,27 @@
       </b-form-group>
     </b-modal>
 
-    <b-modal ref="advanced" title="New job" ok-title="Create" @ok="createAdvanced">
+    <b-modal ref="advanced" :title="editingJob ? `Edit job ${editingJob.id}` : 'New job'"
+             :ok-title="editingJob ? 'Save' : 'Create'" @ok="saveAdvanced">
       <b-form-group label="Class">
-        <b-form-select v-model="advanced.jobClass" :options="jobClasses"/>
+        <b-form-input v-if="editingJob" :value="shortClass(advanced.jobClass)" readonly/>
+        <b-form-select v-else v-model="advanced.jobClass" :options="jobClasses"/>
       </b-form-group>
       <b-form-row>
-        <b-col><b-form-group label="Name"><b-form-input v-model="advanced.name"/></b-form-group></b-col>
-        <b-col><b-form-group label="Group"><b-form-input v-model="advanced.group" placeholder="DEFAULT"/></b-form-group></b-col>
+        <b-col><b-form-group label="Name"><b-form-input v-model="advanced.name" :readonly="!!editingJob"/></b-form-group></b-col>
+        <b-col><b-form-group label="Group">
+          <b-form-input v-model="advanced.group" :readonly="!!editingJob" placeholder="DEFAULT"/>
+        </b-form-group></b-col>
       </b-form-row>
+      <p v-if="editingJob" class="small text-muted">
+        A job's name, group and class can't be changed: delete it and create a new one. Saving keeps its triggers.
+      </p>
       <b-form-group label="Description"><b-form-input v-model="advanced.description"/></b-form-group>
       <b-form-checkbox v-model="advanced.durable" class="mb-2">Durable (keep the job when it has no triggers)</b-form-checkbox>
-      <b-form-group label="Job data">
+      <b-form-group label="Job data" :description="jobDataHint">
         <div v-for="(row, index) in advanced.data" :key="index" class="d-flex mb-1">
           <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
-          <b-form-input v-model="row.value" placeholder="value" class="mr-1"/>
+          <textarea v-model="row.value" placeholder="value" :rows="valueRows(row.value)" v-fit-content class="form-control mr-1"></textarea>
           <b-button variant="outline-danger" @click="advanced.data.splice(index, 1)">✕</b-button>
         </div>
         <b-button size="sm" variant="outline-secondary" @click="advanced.data.push({key: '', value: ''})">Add</b-button>
@@ -69,32 +92,28 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
+  import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
   import {followSchedulerEvents} from './scheduling/events.js';
+  import {jobRows, keepExpanded, toJobDataMap, toJobForm, toUpdateJobRequest} from './scheduling/schedule.js';
 
   const JOB_PACKAGE = 'net.akaritakai.stream.scheduling.jobs.';
-  const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'StreamPlay', 'StreamStop', 'SetVariables'];
-  const JOB_CLASSES = ['ChatDisableJob', 'ChatEnableJob', 'ChatSendJob', 'DoesNothing', 'ProcessJob', 'ScriptJob',
-    'SetVariablesJob', 'StreamPlayJob', 'StreamStopJob'];
+  const BUILT_IN_JOBS = ['ChatEnable', 'ChatDisable', 'ChatSend', 'ChatCommand', 'StreamPlay', 'StreamStop',
+    'StreamPrefetch', 'SetVariables'];
+  const JOB_CLASSES = ['ChatCommandJob', 'ChatDisableJob', 'ChatEnableJob', 'ChatSendJob', 'DoesNothing',
+    'ProcessJob', 'ScriptJob', 'SetVariablesJob', 'StreamPlayJob', 'StreamPrefetchJob', 'StreamStopJob'];
 
   function keyText(key) {
     return key ? `${key.group || 'DEFAULT'}.${key.name}` : '';
   }
 
-  function dataMap(rows) {
-    const map = {};
-    for (const {key, value} of rows) {
-      if ((key || '').trim()) {
-        map[key.trim()] = value == null ? '' : String(value);
-      }
-    }
-    return map;
-  }
 
   export default {
     name: 'quartz-jobs',
+    directives: {fitContent},
     data() {
       return {
         jobs: [],
+        jobDataHint: JOB_DATA_HINT,
         loading: false,
         stopEvents: null,
         runJob: null,
@@ -103,12 +122,12 @@
         scriptChoice: null,
         scriptDescription: '',
         advanced: {jobClass: JOB_PACKAGE + 'ScriptJob', name: '', group: '', description: '', durable: true, data: []},
+        /** The job the advanced form is editing, or null for a new one. */
+        editingJob: null,
         jobClasses: JOB_CLASSES.map(c => ({value: JOB_PACKAGE + c, text: c})),
         fields: [
           {key: 'job'},
           {key: 'clazz', label: 'Class'},
-          {key: 'description'},
-          {key: 'jobDataMap', label: 'Job data'},
           {key: 'running'},
           {key: 'actions', label: ''},
         ],
@@ -131,11 +150,15 @@
       }
     },
     methods: {
+      valueRows,
       shortClass(name) {
         return (name || '').replace(JOB_PACKAGE, '');
       },
-      dataText(map) {
-        return map && Object.keys(map).length ? JSON.stringify(map) : '';
+      /** The job's flags, for its details. */
+      jobOptions(job) {
+        return [job.durable ? 'durable' : 'not durable', job.concurrent ? 'may run concurrently' : 'one run at a time',
+          job.persist ? 'keeps job data changes' : null, job.recoverable ? 'recovers after a crash' : null,
+          job.interruptible ? 'interruptible' : null].filter(Boolean).join(', ');
       },
       showResult(success, message) {
         this.$emit('showResult', {success, message});
@@ -145,10 +168,7 @@
         this.loading = !quiet;
         return Promise.all([post(this.$store, '/quartz/jobs'), post(this.$store, '/quartz/current')])
           .then(([jobData, current]) => {
-            const running = new Set((current.jobs || []).map(j => keyText(j.jobDetail && j.jobDetail.key)));
-            this.jobs = (jobData.jobs || [])
-              .map(job => ({...job, id: keyText(job.key), running: running.has(keyText(job.key))}))
-              .sort((a, b) => a.id.localeCompare(b.id));
+            this.jobs = keepExpanded(this.jobs, jobRows(jobData.jobs, current.jobs));
           })
           .catch(error => {
             if (!quiet) {
@@ -183,7 +203,7 @@
       },
       run() {
         const job = this.runJob;
-        return post(this.$store, '/quartz/job/trigger', {jobKey: job.key, jobDataMap: dataMap(this.runData)})
+        return post(this.$store, '/quartz/job/trigger', {jobKey: job.key, jobDataMap: toJobDataMap(this.runData)})
           .then(() => this.showResult(true, `Started ${job.id}`))
           .catch(error => this.showResult(false, errorMessage(error)))
           .finally(() => this.refresh());
@@ -211,10 +231,23 @@
         });
       },
       openAdvanced() {
+        this.editingJob = null;
         this.advanced = {jobClass: JOB_PACKAGE + 'ScriptJob', name: '', group: '', description: '', durable: true, data: []};
         this.$refs.advanced.show();
       },
-      createAdvanced(event) {
+      openEdit(job) {
+        this.editingJob = job;
+        this.advanced = toJobForm(job);
+        this.$refs.advanced.show();
+      },
+      saveAdvanced(event) {
+        if (this.editingJob) {
+          const request = toUpdateJobRequest(this.editingJob, this.advanced);
+          return post(this.$store, '/quartz/job/create', request)
+            .then(() => this.showResult(true, `Saved job ${keyText(request.jobKey)}`))
+            .catch(error => this.showResult(false, errorMessage(error)))
+            .finally(() => this.refresh());
+        }
         if (!this.advanced.name.trim()) {
           event.preventDefault();
           this.showResult(false, 'Enter a job name');
@@ -225,7 +258,7 @@
           jobClass: this.advanced.jobClass,
           description: this.advanced.description || undefined,
           durability: this.advanced.durable,
-          jobDataMap: dataMap(this.advanced.data),
+          jobDataMap: toJobDataMap(this.advanced.data),
         });
       },
       createJob(request) {

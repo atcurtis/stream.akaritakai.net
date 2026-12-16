@@ -9,6 +9,15 @@ localStorage = (function (store) {
     return value === null || value === undefined ? null : String(value);
   }
 
+  // What gets stored. Dates are stored as ISO-8601, unlike a browser, so new Date(stored) gives the same
+  // moment back whatever the server's time zone; an invalid Date has no ISO form and stays 'Invalid Date'.
+  function stored(value) {
+    if (value instanceof Date && !isNaN(value.getTime())) {
+      return value.toISOString();
+    }
+    return String(value);
+  }
+
   function requireArgs(args, count, method) {
     if (args.length < count) {
       throw new TypeError("Failed to execute '" + method + "' on 'Storage': " + count + ' argument'
@@ -36,7 +45,7 @@ localStorage = (function (store) {
   });
   define('setItem', function (key, value) {
     requireArgs(arguments, 2, 'setItem');
-    store.setItem(String(key), String(value));
+    store.setItem(String(key), stored(value));
   });
   define('removeItem', function (key) {
     requireArgs(arguments, 1, 'removeItem');

@@ -25,6 +25,8 @@
                   @click="reset(data.item)">Reset</b-button>
         <b-button v-if="data.item.canInterrupt" size="sm" variant="outline-warning" class="mr-1"
                   @click="interrupt(data.item)">Interrupt</b-button>
+        <b-button v-if="data.item.canDelete" size="sm" variant="outline-primary" class="mr-1"
+                  @click="$refs.form.edit(data.item)">Edit</b-button>
         <b-button v-if="data.item.canDelete" size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
       <template #row-details="data">
@@ -42,8 +44,7 @@
     </b-table>
 
     <quartz-trigger-form ref="form" :jobs="jobs" :triggers="triggers"
-                         v-on:created="refresh()" v-on:showResult="r => $emit('showResult', r)"/>
-    <quartz-history ref="history" v-on:showResult="r => $emit('showResult', r)"/>
+                         v-on:saved="refresh()" v-on:showResult="r => $emit('showResult', r)"/>
   </div>
 </template>
 
@@ -52,11 +53,10 @@
   import {describeSchedule, formatLocal, triggerRows, keepExpanded} from './scheduling/schedule.js';
   import {followSchedulerEvents} from './scheduling/events.js';
   import QuartzTriggerForm from './QuartzTriggerForm.vue';
-  import QuartzHistory from './QuartzHistory.vue';
 
   export default {
     name: 'quartz-triggers',
-    components: {QuartzTriggerForm, QuartzHistory},
+    components: {QuartzTriggerForm},
     data() {
       return {
         triggers: [],
@@ -115,9 +115,6 @@
           })
           .finally(() => {
             this.loading = false;
-            if (this.$refs.history) {
-              this.$refs.history.refresh({quiet});
-            }
           });
       },
       /** Opens the new-trigger form; prefill may give {job: {name, group}, data: [{key, value}]}. */

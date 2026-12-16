@@ -4,6 +4,7 @@ import io.vertx.core.Vertx;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.InitDB;
 import net.akaritakai.stream.chat.ChatManagerMBean;
+import net.akaritakai.stream.discord.DiscordManagerMBean;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.config.ShutdownAction;
@@ -49,7 +50,9 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     private final Scheduler _scheduler;
 
     public ScheduleManager(TouchTimer timer) throws Exception {
+        LOG.debug("construction");
         _scheduler = createFactory().getScheduler();
+        _scheduler.getListenerManager().addJobListener(new SchedulerRetryListener());
         timer.touch("scheduler created");
     }
 
@@ -95,12 +98,15 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
      * keeping their job data and triggers.
      */
     static synchronized void installJobs(Scheduler scheduler) throws SchedulerException {
+        LOG.debug("installing default jobs");
         installJob(scheduler, "ChatEnable", ChatEnableJob.class, ChatEnableJob.DESCRIPTION);
         installJob(scheduler, "ChatDisable", ChatDisableJob.class, ChatDisableJob.DESCRIPTION);
         installJob(scheduler, "ChatSend", ChatSendJob.class, ChatSendJob.DESCRIPTION);
+        installJob(scheduler, "ChatCommand", ChatCommandJob.class, ChatCommandJob.DESCRIPTION);
         installJob(scheduler, "StreamPlay", StreamPlayJob.class, StreamPlayJob.DESCRIPTION);
         installJob(scheduler, "SetVariables", SetVariablesJob.class, SetVariablesJob.DESCRIPTION);
         installJob(scheduler, "StreamStop", StreamStopJob.class, StreamStopJob.DESCRIPTION);
+        installJob(scheduler, "StreamPrefetch", StreamPrefetchJob.class, StreamPrefetchJob.DESCRIPTION);
         installJob(scheduler, "Script", ScriptJob.class, ScriptJob.DESCRIPTION);
         installJob(scheduler, "DoesNothing", DoesNothing.class, DoesNothing.DESCRIPTION);
     }
@@ -124,6 +130,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public static void register(Vertx vertx, RouterHelper router, CheckAuth auth) {
+        LOG.debug("registering vertx handlers");
         router.registerPostApiHandler("/quartz/execute", new ExecuteHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/status", new StatusHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/standby", new StandbyHandler(vertx, auth));
@@ -142,6 +149,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         router.registerPostApiHandler("/quartz/job/trigger", new TriggerJobHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/triggers", new TriggersHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/create", new CreateTriggerHandler(vertx, auth));
+        router.registerPostApiHandler("/quartz/trigger/update", new UpdateTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/reset", new ResetTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/pause", new PauseTriggerHandler(vertx, auth));
         router.registerPostApiHandler("/quartz/trigger/resume", new ResumeTriggerHandler(vertx, auth));
@@ -228,7 +236,27 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
 
     @Override
     public JobEntry getJobDetail(KeyEntry jobKey) throws SchedulerException {
-        return jobEntry(_scheduler.getJobDetail(jobKey(jobKey)));
+        return jobEntry(_scheduler, jobKey(jobKey));
+    }
+
+    /**
+     * The job, or null if there is none (any more). A job whose class this version doesn't have, as after going
+     * back to an older version, is described by its key and an error.
+     */
+    static JobEntry jobEntry(Scheduler scheduler, JobKey key) throws SchedulerException {
+        JobDetail detail;
+        try {
+            detail = scheduler.getJobDetail(key);
+        } catch (JobPersistenceException e) {
+            if (!(e.getCause() instanceof ClassNotFoundException)) {
+                throw e;
+            }
+            return JobEntry.builder()
+                    .key(keyEntry(key))
+                    .error("This version has no class " + e.getCause().getMessage())
+                    .build();
+        }
+        return detail == null ? null : jobEntry(detail);
     }
 
     private static JobEntry jobEntry(JobDetail detail) {
@@ -397,6 +425,17 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     @Override
+    public Instant rescheduleTrigger(Trigger trigger) throws SchedulerException {
+        return TriggerUpdates.replace(_scheduler, trigger);
+    }
+
+    @Override
+    public Instant updateTriggerData(KeyEntry triggerKey, KeyEntry jobKey, String description,
+                                     Map<String, String> jobDataMap) throws SchedulerException {
+        return TriggerUpdates.replaceData(_scheduler, triggerKey(triggerKey), jobKey(jobKey), description, jobDataMap);
+    }
+
+    @Override
     public List<HistoryEntry> getHistory(int limit) throws SQLException {
         try (Connection conn = org.quartz.utils.DBConnectionManager.getInstance().getConnection("myDS")) {
             return PersistentTriggerHistoryPlugin.readHistory(conn, limit);
@@ -404,11 +443,13 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     public void start(ConfigData config, Stack<ShutdownAction> shutdownActions) throws SchedulerException {
+        LOG.debug("starting scheduler");
         Utils.set(_scheduler, ScriptManagerMBean.KEY, scriptManagerName);
         Utils.set(_scheduler, ScheduleManagerMBean.KEY, scheduleManagerName);
         Utils.set(_scheduler, StreamerMBean.KEY, streamerName);
         Utils.set(_scheduler, StateStoreMBean.KEY, stateStoreName);
         Utils.set(_scheduler, ChatManagerMBean.KEY, chatManagerName);
+        Utils.set(_scheduler, DiscordManagerMBean.KEY, discordManagerName);
         Utils.set(_scheduler, Config.KEY, config);
         SchedulerEvents.GLOBAL.attach(_scheduler);
         shutdownActions.add(_scheduler::shutdown);

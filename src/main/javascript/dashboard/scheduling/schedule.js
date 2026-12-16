@@ -79,6 +79,9 @@ export function toCreateTriggerRequest(form, now = Date.now()) {
       request.schedule = {type: 'CRON', cronExpression: cronAt(form.time, `? * ${days.join(',')}`), timeZone};
       break;
     }
+    case 'keep':
+      // Editing a trigger whose schedule the form can't express: /quartz/trigger/update keeps it.
+      break;
     case 'cron':
       if (!(form.cron || '').trim()) {
         throw new Error('Enter a cron expression');
@@ -88,11 +91,101 @@ export function toCreateTriggerRequest(form, now = Date.now()) {
     default:
       throw new Error('Pick when the trigger fires');
   }
-  if (form.job.name === SET_VARIABLES) {
+  if (form.job.name === SET_VARIABLES && request.schedule) {
     // Missed changes are applied late, one at a time, in scheduled order.
     request.schedule.misfireInstruction = IGNORE_MISFIRE_POLICY;
   }
   return request;
+}
+
+const DAILY_CRON = /^0 (\d{1,2}) (\d{1,2}) \* \* \?$/;
+const WEEKLY_CRON = /^0 (\d{1,2}) (\d{1,2}) \? \* ([A-Z]{3}(?:,[A-Z]{3})*)$/;
+
+function hhmm(hour, minute) {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** The wall-clock time ('HH:MM') of epochMs in the given time zone. */
+function timeIn(timeZone, epochMs) {
+  const parts = new Intl.DateTimeFormat('en-US', {timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit'})
+    .formatToParts(new Date(epochMs));
+  const get = type => Number(parts.find(p => p.type === type).value);
+  return hhmm(get('hour'), get('minute'));
+}
+
+/**
+ * The trigger form's fields for editing an existing trigger (as /quartz/triggers reports it), so that saving the
+ * form unchanged makes the same trigger. scheduleEditable is false for a schedule the form can't express (a
+ * repeating simple or calendar trigger, made by a script or the API): then when is 'keep', and saving leaves the
+ * schedule as it is.
+ */
+export function toTriggerForm(trigger, defaultTimeZone = DEFAULT_TIME_ZONE) {
+  const timeZone = trigger.timeZone || defaultTimeZone;
+  const data = Object.entries(trigger.jobDataMap || {}).map(([key, value]) => ({key, value: String(value)}));
+  const form = {
+    name: trigger.key.name, group: trigger.key.group || 'DEFAULT', job: {...trigger.job},
+    description: trigger.description || '', when: 'keep', date: todayIn(timeZone), time: '17:00', days: [],
+    cron: '', timeZone, data: data.length ? data : [{key: '', value: ''}],
+  };
+  let scheduleEditable = true;
+  if (trigger.scheduleType === 'CRON') {
+    const cron = trigger.cronExpression || '';
+    const daily = DAILY_CRON.exec(cron);
+    const weekly = WEEKLY_CRON.exec(cron);
+    if (daily && Number(daily[1]) <= 59 && Number(daily[2]) <= 23) {
+      Object.assign(form, {when: 'daily', time: hhmm(daily[2], daily[1])});
+    } else if (weekly && Number(weekly[1]) <= 59 && Number(weekly[2]) <= 23
+      && weekly[3].split(',').every(day => DAYS.includes(day))) {
+      Object.assign(form, {when: 'weekly', time: hhmm(weekly[2], weekly[1]), days: weekly[3].split(',')});
+    } else {
+      Object.assign(form, {when: 'cron', cron});
+    }
+  } else if (trigger.scheduleType === 'SIMPLE' && trigger.repeatCount === 0 && trigger.startTime != null) {
+    Object.assign(form, {when: 'once', date: todayIn(timeZone, trigger.startTime),
+      time: timeIn(timeZone, trigger.startTime)});
+  } else {
+    scheduleEditable = false;
+  }
+  return {form, scheduleEditable};
+}
+
+/** Job data rows as a map: blank keys are dropped, keys are trimmed, and values are kept exactly. */
+export function toJobDataMap(rows) {
+  const map = {};
+  for (const {key, value} of rows || []) {
+    const name = (key || '').trim();
+    if (name) {
+      map[name] = value == null ? '' : String(value);
+    }
+  }
+  return map;
+}
+
+/** The advanced job form's fields for editing an existing job (as /quartz/jobs reports it). */
+export function toJobForm(job) {
+  return {
+    name: job.key.name, group: job.key.group || 'DEFAULT', jobClass: job.clazz, description: job.description || '',
+    durable: !!job.durable,
+    data: Object.entries(job.jobDataMap || {}).map(([key, value]) => ({key, value: String(value)})),
+  };
+}
+
+/**
+ * A /quartz/job/create request that replaces the job with the form's description, durability and job data. Its
+ * name, group, class and recovery stay as they are, and Quartz keeps its triggers.
+ */
+export function toUpdateJobRequest(job, form) {
+  return {
+    jobKey: {name: job.key.name, group: job.key.group || 'DEFAULT'},
+    jobClass: job.clazz,
+    description: form.description || undefined,
+    durability: !!form.durable,
+    shouldRecover: !!job.recoverable,
+    jobDataMap: toJobDataMap(form.data),
+    shouldReplace: true,
+    // Quartz otherwise refuses to store a job that isn't durable, even one that has triggers.
+    storeNonDurableWhileAwaitingScheduling: true,
+  };
 }
 
 /** A local date and time; blank when there is none (bootstrap-vue passes '' for an empty cell). */
@@ -194,4 +287,25 @@ export function triggerRows(triggers, executions, jobs) {
 export function keepExpanded(oldRows, newRows) {
   const open = new Set(oldRows.filter(row => row._showDetails).map(row => row.id));
   return newRows.map(row => (open.has(row.id) ? {...row, _showDetails: true} : row));
+}
+
+/** "group.name" for a job key; the Jobs table's row id and label. */
+function jobKeyText(key) {
+  return key ? `${key.group || 'DEFAULT'}.${key.name}` : '';
+}
+
+/** A job's name in a list, marked if the server can't load it. */
+export function jobLabel(job) {
+  return jobKeyText(job.key) + (job.error ? ' (unavailable)' : '');
+}
+
+/**
+ * Rows for the Jobs table: each job from /quartz/jobs, with its id ("group.name") and whether it is running now
+ * (from /quartz/current's jobs), sorted by id.
+ */
+export function jobRows(jobs, current) {
+  const running = new Set((current || []).map(execution => jobKeyText(execution.jobDetail && execution.jobDetail.key)));
+  return (jobs || [])
+    .map(job => ({...job, id: jobKeyText(job.key), running: running.has(jobKeyText(job.key))}))
+    .sort((a, b) => a.id.localeCompare(b.id));
 }

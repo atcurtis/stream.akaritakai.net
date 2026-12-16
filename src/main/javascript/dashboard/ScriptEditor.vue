@@ -29,12 +29,15 @@
         }"
         :commands="editorCommands"
     />
-    <button type="submit" class="btn btn-primary" @click="doClearScript">Clear Script</button>
-    <button type="submit" class="btn btn-primary" @click="doClearOutput">Clear Output</button>
-    <button type="submit" class="btn btn-primary" @click="doExecute" v-if="!inProgress">Execute Script</button>
-    <button type="submit" class="btn btn-primary" v-if="inProgress" disabled>
-      <b-spinner small/> Stopping...
+    <button type="button" class="btn btn-primary" @click="doClearScript">Clear Script</button>
+    <button type="button" class="btn btn-primary" @click="doClearOutput">Clear Output</button>
+    <button type="button" class="btn btn-primary" @click="doExecute" v-if="!inProgress">Execute Script</button>
+    <button type="button" class="btn btn-primary" v-if="inProgress" disabled>
+      <b-spinner small/> Running...
     </button>
+    <label class="ml-2 mb-0" for="script-timeout">Timeout (seconds)</label>
+    <b-form-input id="script-timeout" v-model="timeout" placeholder="none" inputmode="decimal"
+                  class="d-inline-block ml-1" style="width: 6rem"/>
     <output-viewer v-if="!needApiKey" :log="output"/>
   </div></b-form>
 </template>
@@ -43,7 +46,7 @@
   import {mapState} from 'vuex';
   import axios from 'axios';
   import {post, errorMessage} from './scheduling/api.js';
-  import {overwritesOtherScript} from './scheduling/scripts.js';
+  import {overwritesOtherScript, formatRunResult, toTimeoutMs} from './scheduling/scripts.js';
   import VueCodeEditor from 'vue2-code-editor';
   // The editor's JavaScript mode and theme register themselves with ace when imported.
   import 'brace/ext/language_tools';
@@ -61,6 +64,8 @@
     data () {
       return {
         inProgress: false,
+        /** Seconds a run may take; blank for no limit. */
+        timeout: '60',
         content: '',
         output: 'Empty',
         count: 0,
@@ -100,7 +105,11 @@
         return true;
       },
       doExecute() {
-        console.log("doExecute")
+        const timeoutMs = toTimeoutMs(this.timeout);
+        if (timeoutMs === null) {
+          this.showResult(false, 'Enter the timeout as a number of seconds above 0, or leave it blank for no limit');
+          return;
+        }
         this.inProgress = true;
         this.output += "\nexecute...";
         axios.post('/quartz/execute', {
@@ -109,21 +118,15 @@
             name: this.name.trim() || "no-name-" + ++this.count,
             group: this.name.trim() ? (this.group.trim() || 'DEFAULT') : undefined,
             code: this.content,
-          }
+          },
+          timeoutMs,
         }).then(response => {
           this.inProgress = false;
           if (response.data.result) {
-            //console.log("response = " + JSON.stringify(response.data));
-            this.output += "\nsuccess: " + response.data.result.success + "\n";
-            if (response.data.result.success) {
-              this.output += response.data.result.output;
-            } else {
-              this.output = JSON.stringify(response.data.result, null, 2);
-            }
+            this.output += "\n" + formatRunResult(response.data.result);
           } else {
-            this.output += "unparsable: " + JSON.stringify(response.data, null, 2)
+            this.output += "unparsable: " + JSON.stringify(response.data, null, 2) + "\n";
           }
-          this.output += "\n";
         }).catch(error => {
           if (error.response) {
             this.output += "error: " + error.response.data + "\n";

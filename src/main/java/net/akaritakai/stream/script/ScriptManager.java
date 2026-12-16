@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.akaritakai.stream.chat.ChatManagerMBean;
 import net.akaritakai.stream.chat.FortuneStoreMBean;
+import net.akaritakai.stream.config.ScriptFetchConfig;
+import net.akaritakai.stream.discord.DiscordManagerMBean;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.json.ExceptionConverter;
 import net.akaritakai.stream.models.quartz.TaskEntry;
@@ -13,7 +15,15 @@ import net.akaritakai.stream.scheduling.StateStoreMBean;
 import net.akaritakai.stream.scheduling.Utils;
 import net.akaritakai.stream.streamer.StreamerMBean;
 import net.akaritakai.stream.telemetry.TelemetryStoreMBean;
-import org.mozilla.javascript.*;
+import org.mozilla.javascript.BaseFunction;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.Function;
+import org.mozilla.javascript.NativeJavaClass;
+import org.mozilla.javascript.NativeObject;
+import org.mozilla.javascript.RhinoException;
+import org.mozilla.javascript.Scriptable;
+import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.Undefined;
 import org.quartz.utils.DBConnectionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -44,33 +55,50 @@ import static net.akaritakai.stream.config.GlobalNames.*;
 public class ScriptManager implements ScriptManagerMBean {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScriptManager.class);
-    private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
-    /** Run before each script to give it the standard console and localStorage; see the files. */
-    private static final List<Prelude> PRELUDES = List.of(new Prelude("console.js"), new Prelude("storage.js"));
-    /** The name scripts' own code is evaluated under, as with Rhino's javax.script engine. */
+    /** The name scripts' own code is evaluated under, seen in their errors. */
     private static final String SCRIPT_SOURCE_NAME = "eval";
+    private static final String RESULT_TO_JSON = "(function (value) {\n"
+            + "  function text(v) { try { return String(v); } catch (e) { return Object.prototype.toString.call(v); } }\n"
+            + "  try { var json = JSON.stringify(value); return json === undefined ? text(value) : json; }\n"
+            + "  catch (e) { return text(value); }\n"
+            + "})";
+    private static final Pattern CRLF_TRIM = Pattern.compile("^[\r\n]*(.*?)[\r\n]*$");
+    /**
+     * Run before each script to give it the standard console and localStorage, fetch, CSV, string helpers
+     * (stripArticles, parseTitleNumber, interpolate) and task helpers (sleep, waitUntilTimeOfDay); see the files.
+     */
+    private static final List<Prelude> PRELUDES = Stream.of("console.js", "storage.js", "fetch.js", "csv.js",
+            "stringutils.js", "taskutils.js").map(name -> new Prelude(name, readResource(name))).toList();
 
     private record Prelude(String name, String code) {
-        Prelude(String name) {
-            this(name, readResource(name));
-        }
     }
 
     /** Backs scripts' localStorage; null means the state store MBean. */
     private final Map<String, Object> _state;
+    /** Sites scripts may fetch() from, and fetch's limits. */
+    private final ScriptFetchConfig _fetchConfig;
+    private final List<ScriptFetch.Site> _fetchSites;
+    private final HttpClient _httpClient;
 
-    public ScriptManager(TouchTimer timer) {
-        this((Map<String, Object>) null);
+    public ScriptManager(TouchTimer timer, ScriptFetchConfig fetchConfig) {
+        this((Map<String, Object>) null, fetchConfig != null ? fetchConfig : ScriptFetchConfig.NONE);
         timer.touch("ScriptManager: sandboxed Rhino {}", Context.class.getPackage().getImplementationVersion());
     }
 
     public ScriptManager() {
-        this((Map<String, Object>) null);
+        this(null);
     }
 
     /** For tests: state stands in for the state store behind scripts' localStorage. */
     ScriptManager(Map<String, Object> state) {
+        this(state, ScriptFetchConfig.NONE);
+    }
+
+    ScriptManager(Map<String, Object> state, ScriptFetchConfig fetchConfig) {
         _state = state;
+        _fetchConfig = Objects.requireNonNull(fetchConfig);
+        _fetchSites = ScriptFetch.parseAllowlist(fetchConfig.getAllowlist(), LOG);
+        _httpClient = ScriptFetch.newClient(fetchConfig);
     }
 
     private static String readResource(String name) {
@@ -124,8 +152,12 @@ public class ScriptManager implements ScriptManagerMBean {
         scope.put("log", scriptLog(log));
         scope.put("job", jobData);
         scope.put("console", new ScriptConsole(log, logSequence));
-        scope.put("localStorage", new ScriptStorage(
-                _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class), log));
+        scope.put("__tasks", new ScriptTasks());
+        scope.put("CSV", new ScriptCsv());
+        scope.put("fetch", new ScriptFetch(_fetchConfig, _fetchSites, _httpClient, log));
+        Map<String, Object> variables = _state != null ? _state : Utils.beanProxy(stateStoreName, StateStoreMBean.class);
+        scope.put("localStorage", new ScriptStorage(variables, log));
+        scope.put("__interpolator", new ScriptInterpolator(variables, jobData));
 
         expose(scope, "chat", chatManagerName, ChatManagerMBean.class);
         expose(scope, "streamer", streamerName, StreamerMBean.class);
@@ -134,16 +166,21 @@ public class ScriptManager implements ScriptManagerMBean {
         expose(scope, "telemetry", telemetryStoreName, TelemetryStoreMBean.class);
         expose(scope, "state", stateStoreName, StateStoreMBean.class);
         expose(scope, "fortune", fortuneStoreName, FortuneStoreMBean.class);
+        expose(scope, "discord", discordManagerName, DiscordManagerMBean.class);
 
-        try (Context cx = ScriptSandbox.CONTEXTS.enterContext()) {
-            resultBuilder.success(false);
-            Object result = run(cx, scope, stdout, task.getCode());
+        resultBuilder.success(false);
+        // This is the context already entered on this thread, if there is one, such as one that can be stopped.
+        try (Context cx = ScriptContextFactory.enterSandbox()) {
+            Scriptable globals = globals(cx, scope, stdout);
+            Object result = run(cx, globals, task.getCode());
             resultBuilder.success(true);
 
             if (result != null) {
                 resultBuilder.outputClassName(result.getClass().getName());
                 if (result instanceof CharSequence || result instanceof Number) {
                     resultBuilder.output(result.toString());
+                } else if (isScriptValue(result)) {
+                    resultBuilder.output(toJson(cx, globals, result));
                 } else {
                     try {
                         resultBuilder.output(new ObjectMapper().writeValueAsString(result));
@@ -155,8 +192,8 @@ public class ScriptManager implements ScriptManagerMBean {
             }
         } catch (Throwable e) {
             log.debug("Exception", e);
+            resultBuilder.success(false);
             if (e instanceof RhinoException re) {
-                // Reported as Rhino's javax.script engine did, so the message, file and line stay the same.
                 e = new ScriptException(ScriptSandbox.explain(re.getMessage()), re.sourceName(), re.lineNumber(),
                         re.columnNumber());
             }
@@ -167,16 +204,30 @@ public class ScriptManager implements ScriptManagerMBean {
         return resultBuilder.build();
     }
 
+    /** A JavaScript object (a Date, array, plain object, function...) rather than a Java one. */
+    private static boolean isScriptValue(Object value) {
+        return value.getClass().getName().startsWith("org.mozilla.javascript.");
+    }
+
     /**
-     * Evaluates the preludes and then the script in a fresh scope, so nothing is shared between runs.
-     * The scope holds Rhino's safe standard objects (no java or Packages), the given objects and a print
-     * that writes to this run's output; scripts' result is converted as Rhino's javax.script engine did.
+     * A JavaScript value as JSON.stringify gives it, so Dates become ISO-8601 strings wherever they are;
+     * its text when it has no JSON (a function, a cycle). Jackson can't do this: it would walk Rhino's
+     * internals outside the engine.
      */
-    private static Object run(Context cx, Map<String, Object> globals, StringWriter stdout, String code) {
-        ScriptableObject scope = cx.initSafeStandardObjects();
-        globals.forEach((name, value) -> ScriptableObject.putProperty(scope, name, value instanceof Class<?> type
-                ? new NativeJavaClass(scope, type) : Context.javaToJS(value, scope, cx)));
-        scope.defineProperty("print", new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope)) {
+    private static String toJson(Context cx, Scriptable globals, Object value) {
+        Function json = (Function) cx.evaluateString(globals, RESULT_TO_JSON, "result", 1, null);
+        return Context.toString(json.call(cx, globals, globals, new Object[]{value}));
+    }
+
+    /**
+     * A fresh global scope, so nothing is shared between runs: Rhino's safe standard objects (no java or
+     * Packages), the given objects, a print that writes to this run's output, and the preludes' helpers.
+     */
+    private static Scriptable globals(Context cx, Map<String, Object> given, StringWriter stdout) {
+        ScriptableObject globals = cx.initSafeStandardObjects();
+        given.forEach((name, value) -> ScriptableObject.putProperty(globals, name, value instanceof Class<?> type
+                ? new NativeJavaClass(globals, type) : Context.javaToJS(value, globals, cx)));
+        globals.defineProperty("print", new BaseFunction(globals, ScriptableObject.getFunctionPrototype(globals)) {
             @Override
             public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
                 // Like Rhino's javax.script print: the arguments with no separator, then a newline.
@@ -195,9 +246,24 @@ public class ScriptManager implements ScriptManagerMBean {
             }
         }, ScriptableObject.DONTENUM);
         for (Prelude prelude : PRELUDES) {
-            cx.evaluateString(scope, prelude.code(), prelude.name(), 1, null);
+            cx.evaluateString(globals, prelude.code(), prelude.name(), 1, null);
         }
-        return Context.jsToJava(cx.evaluateString(scope, code, SCRIPT_SOURCE_NAME, 1, null), Object.class);
+        return globals;
+    }
+
+    /**
+     * Runs a script's code and gives its last value as a Java object. The script's own top-level variables go
+     * in an object in front of the globals, so they can't change the helpers it was given.
+     */
+    private static Object run(Context cx, Scriptable globals, String code) {
+        Scriptable scope = new NativeObject();
+        scope.setPrototype(globals);
+        scope.setParentScope(null);
+        Function awaitSync = (Function) ScriptableObject.getProperty(globals, "awaitSync");
+        Object result = cx.evaluateString(scope, code, SCRIPT_SOURCE_NAME, 1, null);
+        // A promise result is its settled value, and a rejection fails the run. One call is enough: a promise
+        // never settles with another promise as its value.
+        return Context.jsToJava(awaitSync.call(cx, globals, globals, new Object[]{result}), Object.class);
     }
 
     /**

@@ -1,14 +1,22 @@
 <template>
   <b-form  v-if="!needApiKey" @submit.stop.prevent="alwaysTrue">
     <button type="submit" class="btn btn-primary" @click="doClearLog">Clear Log</button>
+    <span class="ml-3" data-test="log-status"><span :class="statusClass">&#9679;</span> {{ statusText }}</span>
     <log-viewer :log="log"/>
   </b-form>
 </template>
 
 <script>
-  import {mapGetters, mapState} from 'vuex';
-  import axios from 'axios';
+  import {mapState} from 'vuex';
   import LogViewer from '@femessage/log-viewer'
+  import {followServerLog} from './serverLog.js';
+
+  const STATUS = {
+    connecting: {text: 'Connecting\u2026', cls: 'text-warning'},
+    connected: {text: 'Connected', cls: 'text-success'},
+    reconnecting: {text: 'Reconnecting\u2026', cls: 'text-warning'},
+    refused: {text: 'Refused: check the API key', cls: 'text-danger'},
+  };
 
   export default {
     name: 'server-log',
@@ -17,7 +25,9 @@
     },
     data () {
       return {
-        log: ''
+        log: '',
+        state: 'connecting',
+        stopLog: null
       };
     },
     computed: {
@@ -25,47 +35,23 @@
       needApiKey() {
         return this.apiKey == null || this.apiKey.length === 0;
       },
+      statusText() {
+        return STATUS[this.state].text;
+      },
+      statusClass() {
+        return STATUS[this.state].cls;
+      },
     },
     mounted() {
-      const view = this;
-      function establishLogListener() {
-        const url = new URL('/log/fetch', window.location.href);
-        fetch(url.href, {
-          method: 'POST',
-          mode: 'cors',
-          cache: 'no-cache',
-          redirect: 'error',
-          referrerPolicy: 'no-referrer',
-          body: JSON.stringify({
-            key: view.apiKey
-          })
-        }).then(response => {
-          var reader = response.body.getReader();
-          var decoder = new TextDecoder();
-
-          function readChunk() {
-            return reader.read().then(appendChunks);
-          }
-
-          function appendChunks(result) {
-            var chunk = decoder.decode(result.value || Uint8Array, { stream: !result.done});
-            view.log += chunk;
-            if (result.done) {
-              return "";
-            } else {
-              return readChunk();
-            }
-          }
-
-          return readChunk();
-        }).then(result => {
-          establishLogListener();
-        }).catch(err => {
-          view.showResult(false, "log read error: " + err);
-          setTimeout(establishLogListener, 1000);
-        });
+      this.stopLog = followServerLog(this.$store, {
+        onText: text => { this.log += text; },
+        onState: state => { this.state = state; },
+      });
+    },
+    beforeDestroy() {
+      if (this.stopLog) {
+        this.stopLog();
       }
-      establishLogListener();
     },
     methods: {
       alwaysTrue() {
@@ -73,12 +59,6 @@
       },
       doClearLog() {
         this.log = ''
-      },
-      showResult(successValue, messageValue) {
-        this.$emit("showResult", {
-          message: messageValue,
-          success: successValue
-        });
       },
     }
   }

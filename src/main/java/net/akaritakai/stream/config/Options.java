@@ -34,6 +34,11 @@ public class Options {
     public Integer port;
     @Arg
     public Integer sslPort;
+
+    /** False when sslPort is negative: then there is no HTTPS server. */
+    public boolean isSslEnabled() {
+        return sslPort == null || sslPort >= 0;
+    }
     @Arg
     public Duration delay;
     @Arg

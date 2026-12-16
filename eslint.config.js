@@ -17,9 +17,6 @@ export default [
       // Maven build output (bundled JS) and the Node install used by frontend-maven-plugin
       'target/**',
       'node/**',
-      // Vendored Ace editor modules
-      'public/mode-javascript.js',
-      'public/theme-monokai.js',
     ],
   },
 
@@ -37,8 +34,8 @@ export default [
   },
 
   {
-    // Run by Rhino on the server alongside users' scripts: ES5 syntax, no browser, console and localStorage
-    // are ours to define, and Rhino provides Proxy.
+    // Run by Rhino on the server alongside users' scripts: ES5 syntax, no browser, console, localStorage,
+    // fetch and CSV are ours to define, and Rhino provides Proxy and Promise.
     name: 'app/rhino-scripts',
     files: ['src/main/resources/**/*.js'],
     languageOptions: {
@@ -47,6 +44,9 @@ export default [
       globals: {
         console: 'writable',
         localStorage: 'writable',
+        fetch: 'writable',
+        CSV: 'writable',
+        Promise: 'readonly',
         Proxy: 'readonly',
       },
     },

@@ -29,6 +29,7 @@
     },
     computed: {
       ...mapState('nick', ['nick']),
+      ...mapState('telemetry', ['telemetryId']), // a random id this browser keeps; also our chat client id
       ...mapState('chat', ['opened', 'sendQueue']),
       ...mapState('prefs', ['chatShownPref']),
       sendQueueState() { // watchable object to trigger changes to the list of queued messages
@@ -40,6 +41,12 @@
       }
     },
     watch: {
+      nick(newNick) {
+        // Claim a newly chosen nick right away, so a clash shows before the first message
+        if (newNick && this.socket !== null && this.connected === true) {
+          this.join();
+        }
+      },
       sendQueueState: {
         // a change to sendQueueState implies that we can send messages and that we have messages to send
         deep: true,
@@ -50,6 +57,7 @@
                 requestType: "send",
                 messageType: "TEXT",
                 nickname: this.nick,
+                clientId: this.telemetryId,
                 message: this.sendQueue[0]
               }));
               this.$store.dispatch('chat/messageSent');
@@ -75,6 +83,9 @@
         this.$store.dispatch('chat/openChat');
         this.$store.dispatch('prefs/setChatShownPref', true); // Mark that user wants chat shown
       },
+      join() {
+        this.socket.send(JSON.stringify({requestType: "join", nickname: this.nick || undefined, clientId: this.telemetryId}));
+      },
       establishListener() {
         if (this.socket === null) {
           const url = new URL('/chat', window.location.href);
@@ -87,11 +98,13 @@
               chat.$store.dispatch('chat/onMessage', response);
             } else if (response.responseType === "status") {
               chat.$store.dispatch('chat/onStatus', response);
+            } else if (response.responseType === "error" && response.code === "nickInUse") {
+              chat.$store.dispatch('nick/nickRejected', response.message);
             }
           };
           this.socket.onopen = function() {
             chat.connected = true;
-            chat.socket.send(JSON.stringify({requestType: "join", nickname: this.nick}));
+            chat.join();
           };
           this.socket.onerror = function() {
             chat.socket.close();

@@ -15,10 +15,7 @@
       <template #cell(actions)="data">
         <b-button v-if="data.item.editable" size="sm" variant="outline-primary" class="mr-1"
                   @click="openEdit(data.item)">Edit</b-button>
-        <b-button size="sm" variant="outline-danger" class="mr-1" @click="remove(data.item)">Delete</b-button>
-        <b-button size="sm" variant="outline-secondary" @click="$emit('scheduleChange', data.item.name)">
-          Schedule change…
-        </b-button>
+        <b-button size="sm" variant="outline-danger" @click="remove(data.item)">Delete</b-button>
       </template>
     </b-table>
 

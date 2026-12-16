@@ -1,8 +1,6 @@
 package net.akaritakai.stream.script;
 
 import org.mozilla.javascript.ClassShutter;
-import org.mozilla.javascript.Context;
-import org.mozilla.javascript.ContextFactory;
 
 import java.util.List;
 import java.util.Set;
@@ -24,10 +22,15 @@ final class ScriptSandbox {
             "java.lang.Float", "java.lang.Double", "java.lang.Enum",
             "java.math.BigDecimal", "java.math.BigInteger",
             "org.quartz.JobDataMap",
-            ScriptConsole.class.getName(), ScriptStorage.class.getName());
+            ScriptConsole.class.getName(), ScriptStorage.class.getName(), ScriptTasks.class.getName(),
+            ScriptCsv.class.getName(), ScriptCsv.Parsed.class.getName(),
+            ScriptFetch.class.getName(), ScriptFetch.Result.class.getName(),
+            ScriptInterpolator.class.getName(), ScriptInterpolator.Result.class.getName());
 
     /** Packages of plain values: collections, dates and times, and the project's request/response models. */
-    private static final List<String> PACKAGES = List.of("java.util.", "java.time.", "net.akaritakai.stream.models.");
+    private static final List<String> PACKAGES = List.of("java.util.", "java.time.", "net.akaritakai.stream.models.",
+            // The entries, keys and values of a job's parameters and of the state store.
+            "org.quartz.utils.DirtyFlagMap$", "net.akaritakai.stream.scheduling.StateStore$");
 
     /** Parts of java.util that do more than hold values. */
     private static final List<String> EXCLUDED = List.of(
@@ -48,32 +51,17 @@ final class ScriptSandbox {
     /** Rhino's message when the class shutter refuses a class. */
     private static final Pattern SHUT_OUT = Pattern.compile("^Access to Java class (\"[^\"]+\") is prohibited\\.");
 
-    /**
-     * Creates each script's context with the settings Rhino's javax.script engine used (ES6, integers
-     * printed without ".0", debug information for line numbers), plus the class shutter.
-     */
-    static final ContextFactory CONTEXTS = new ContextFactory() {
-        @Override
-        protected boolean hasFeature(Context cx, int featureIndex) {
-            if (featureIndex == Context.FEATURE_INTEGER_WITHOUT_DECIMAL_PLACE) {
-                return true;
-            }
-            return super.hasFeature(cx, featureIndex);
-        }
-
-        @Override
-        protected void onContextCreated(Context cx) {
-            super.onContextCreated(cx);
-            cx.setLanguageVersion(Context.VERSION_ES6);
-            cx.setGeneratingDebug(true);
-            cx.setClassShutter(SHUTTER);
-        }
-    };
+    /** An array's class name: its dimensions, and then its elements' class, unless they are primitive. */
+    private static final Pattern ARRAY = Pattern.compile("\\[+(?:L(.+);|[BCDFIJSZ])");
 
     private ScriptSandbox() {
     }
 
     static boolean visibleToScripts(String className) {
+        Matcher array = ARRAY.matcher(className);
+        if (array.matches()) {
+            return array.group(1) == null || visibleToScripts(array.group(1));
+        }
         if (CLASSES.contains(className) || PROXY.matcher(className).matches()) {
             return true;
         }

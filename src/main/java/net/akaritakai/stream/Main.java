@@ -5,6 +5,7 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.ConsoleAppender;
+import ch.qos.logback.core.encoder.LayoutWrappingEncoder;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Promise;
@@ -14,7 +15,6 @@ import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
-import io.vertx.core.json.Json;
 import io.vertx.core.net.ProxyOptions;
 import io.vertx.core.net.ProxyType;
 import io.vertx.core.net.SelfSignedCertificate;
@@ -29,18 +29,23 @@ import net.akaritakai.stream.chat.EmojiStore;
 import net.akaritakai.stream.chat.FortuneStore;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
+import net.akaritakai.stream.config.DurationArgumentType;
 import net.akaritakai.stream.config.Options;
 import net.akaritakai.stream.config.ShutdownAction;
 import net.akaritakai.stream.debug.TouchTimer;
 import net.akaritakai.stream.handler.*;
 import net.akaritakai.stream.handler.info.LogFetchHandler;
 import net.akaritakai.stream.handler.info.LogSendHandler;
+import net.akaritakai.stream.handler.info.ServerStatusHandler;
+import net.akaritakai.stream.models.info.ServerStats;
 import net.akaritakai.stream.handler.telemetry.TelemetryFetchHandler;
 import net.akaritakai.stream.handler.telemetry.TelemetrySendHandler;
 import net.akaritakai.stream.log.DashboardLogAppender;
+import net.akaritakai.stream.log.LevelColourConverter;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
 import net.akaritakai.stream.scheduling.ScheduleManager;
 import net.akaritakai.stream.scheduling.StateStore;
+import net.akaritakai.stream.discord.DiscordManager;
 import net.akaritakai.stream.script.ScriptManager;
 import net.akaritakai.stream.streamer.Streamer;
 import net.akaritakai.stream.telemetry.TelemetryStore;
@@ -59,7 +64,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
-import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -92,7 +96,7 @@ public class Main {
 
     private enum Command {
         RUN,
-        STREAM_START, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
+        STREAM_START, STREAM_PREFETCH, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
         CHAT_CLEAR, CHAT_ENABLE, CHAT_DISABLE, CHAT_WRITE, CHAT_CMD, CHAT_SETEMOJI,
         HEALTH,
         TIME,
@@ -112,15 +116,17 @@ public class Main {
         logConsoleAppender.setEncoder(logEncoder);
         logConsoleAppender.start();
 
-        logEncoder = new PatternLayoutEncoder();
-        logEncoder.setContext(logCtx);
-        logEncoder.setPattern("%-12date{YYYY-MM-dd HH:mm:ss.SSS} %-5level - %msg%n");
-        logEncoder.start();
+        // The dashboard's log viewer shows each event, stack trace included, in its level's colour.
+        LayoutWrappingEncoder<ILoggingEvent> dashboardEncoder = new LayoutWrappingEncoder<>();
+        dashboardEncoder.setContext(logCtx);
+        dashboardEncoder.setLayout(LevelColourConverter.patternLayout(logCtx,
+                "%levelColour(%-12date{YYYY-MM-dd HH:mm:ss.SSS} %-5level - %msg%n%ex)"));
+        dashboardEncoder.start();
 
         DashboardLogAppender<ILoggingEvent> dashboardLogAppender = new DashboardLogAppender<>();
         dashboardLogAppender.setContext(logCtx);
         dashboardLogAppender.setName("dashboard");
-        dashboardLogAppender.setEncoder(logEncoder);
+        dashboardLogAppender.setEncoder(dashboardEncoder);
         dashboardLogAppender.setImmediateFlush(true);
         dashboardLogAppender.setOutputStream(DashboardLogAppender.getGlobalOutputStream());
         dashboardLogAppender.start();
@@ -157,7 +163,7 @@ public class Main {
                 .metavar("PORT");
         argumentParser.addArgument("--sslPort")
                 .dest("sslPort")
-                .help("HTTPS port number (default: the config file's sslPort, else " + DEFAULT_SSL_PORT + ")")
+                .help("HTTPS port number, or -1 for no HTTPS (default: the config file's sslPort, else " + DEFAULT_SSL_PORT + ")")
                 .type(Integer.class)
                 .metavar("PORT");
         argumentParser.addArgument("--apiKey")
@@ -168,8 +174,8 @@ public class Main {
                 .dest("sslApi")
                 .type(Boolean.class)
                 .help("API Configuration requires SSL");
-        argumentParser.addArgument("--delay").dest("delay").type(Duration.class).help(FeatureControl.SUPPRESS);
-        argumentParser.addArgument("--seekTime").dest("seekTime").type(Duration.class).help(FeatureControl.SUPPRESS);
+        argumentParser.addArgument("--delay").dest("delay").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
+        argumentParser.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--startAt").dest("startAt").type(Instant.class).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--host").dest("host").setDefault("localhost").help(FeatureControl.SUPPRESS);
         Subparsers subparsers = argumentParser.addSubparsers().metavar("COMMAND");
@@ -188,9 +194,14 @@ public class Main {
         Subparsers stream = subparsers.addParser("stream").description("Stream Operations").addSubparsers().dest("subcommand");
         Subparser p = stream.addParser("start").setDefault("command", Command.STREAM_START)
                 .description("Start the stream");
-        p.addArgument("--delay").dest("delay").type(Duration.class);
-        p.addArgument("--seekTime").dest("seekTime").type(Duration.class);
+        p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
+        p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
         p.addArgument("--startAt").dest("startAt").type(Instant.class);
+        p.addArgument("video-name").dest("video");
+
+        p = stream.addParser("prefetch").setDefault("command", Command.STREAM_PREFETCH)
+                .description("Fetch a stream's opening segments to seed the proxy cache before it starts");
+        p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
         p.addArgument("video-name").dest("video");
 
         stream.addParser("stop").setDefault("command", Command.STREAM_STOP)
@@ -199,8 +210,8 @@ public class Main {
                 .description("Pause the stream");
         p = stream.addParser("resume").setDefault("command", Command.STREAM_RESUME)
                 .description("Resume the stream");
-        p.addArgument("--delay").dest("delay").type(Duration.class);
-        p.addArgument("--seekTime").dest("seekTime").type(Duration.class);
+        p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
+        p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
         p.addArgument("--startAt").dest("startAt").type(Instant.class);
 
         Subparsers chat = subparsers.addParser("chat").description("Chat/Interactive Operations").addSubparsers();
@@ -357,10 +368,11 @@ public class Main {
 
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
-        Optional<SelfSignedCertificate> ssc = Optional.of(SelfSignedCertificate.create());
+        Optional<SelfSignedCertificate> ssc = opt.isSslEnabled()
+                ? Optional.of(SelfSignedCertificate.create()) : Optional.empty();
         ssc.ifPresent(s -> shutdownActions.add(s::delete));
 
-        ScriptManager scriptManager = new ScriptManager(startTimer);
+        ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
         mBeanServer.registerMBean(scriptManager, scriptManagerName);
 
         ScheduleManager scheduleManager = new ScheduleManager(startTimer);
@@ -410,24 +422,17 @@ public class Main {
         mBeanServer.registerMBean(chatManager, chatManagerName);
         startTimer.touch("Chat manager created");
 
+        DiscordManager discordManager = new DiscordManager(config.getDiscordWebhookUrl());
+        mBeanServer.registerMBean(discordManager, discordManagerName);
+        startTimer.touch("Discord manager created ({})", discordManager.isConfigured() ? "webhook set" : "no webhook");
+
         chatManager.addCustomEmojis(opt.emojisFile);
         startTimer.touch("after loading custom emojis");
 
         /* Now to setup the vertx router */
         router = new RouterHelper(vertx, opt.isSslApi());
 
-        Optional.of((Handler<RoutingContext>) event -> {
-            TouchTimer.of(event).ifPresent(touchTimer -> touchTimer.touch("failureHandler"));
-            if (event.failure() instanceof ClosedChannelException) {
-                LOG.debug("Closed Channel, {}", TouchTimer.of(event).orElse(null));
-            } else if (!event.response().headWritten()) {
-                event.response().putHeader(HttpHeaders.CONTENT_TYPE, "application/json; charset=utf-8")
-                        .setStatusCode(500)
-                        .end(Json.encode(event.failure()));
-            } else {
-                LOG.error("Unhandled exception in router, {}", TouchTimer.of(event).orElse(null), event.failure());
-            }
-        }).ifPresent(handler -> {
+        Optional.of((Handler<RoutingContext>) new RouterFailureHandler()).ifPresent(handler -> {
             Handler<RoutingContext> ctx = event -> {
                 event.data().put("TouchTimer", new TouchTimer().touch("uri={}", event.request().uri()));
                 event.next();
@@ -451,6 +456,7 @@ public class Main {
 
         registerPostApiHandler("/log/fetch", new LogFetchHandler(vertx, auth));
         registerGetHandler("/log", new LogSendHandler());
+        registerPostApiHandler("/server/status", new ServerStatusHandler(vertx, auth, () -> ServerStats.sample(version), 5000));
 
         registerGetHandler("/health", new HealthCheckHandler());
         registerGetHandler("/time", new TimeHandler());
@@ -575,25 +581,30 @@ public class Main {
             httpServer.close().toCompletionStage().toCompletableFuture().join();
         });
 
-        startTimer.touch("createHttpsServer");
-        HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
-                .requestHandler(router.sslRouter);
-        httpsServer.listen(opt.sslPort, bind).onComplete(event -> {
-                    if (event.succeeded()) {
-                        startTimer.touch("https:listen done, port {}", event.result().actualPort());
-                        LOG.info("Started the https server on port {}", event.result().actualPort());
-                        httpPort[1] = event.result().actualPort();
-                        startHttps.complete();
-                    } else {
-                        startTimer.touch("https:listen failed, {}", event.cause().getMessage());
-                        LOG.error("https:listen failed", event.cause());
-                        startHttps.fail(event.cause());
-                    }
-                });
-        shutdownActions.add(() -> {
-            LOG.info("Shutting down httpsServer");
-            httpsServer.close().toCompletionStage().toCompletableFuture().join();
-        });
+        if (!opt.isSslEnabled()) {
+            LOG.info("sslPort is {}: not starting the https server", opt.sslPort);
+            startHttps.complete();
+        } else {
+            startTimer.touch("createHttpsServer");
+            HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
+                    .requestHandler(router.sslRouter);
+            httpsServer.listen(opt.sslPort, bind).onComplete(event -> {
+                        if (event.succeeded()) {
+                            startTimer.touch("https:listen done, port {}", event.result().actualPort());
+                            LOG.info("Started the https server on port {}", event.result().actualPort());
+                            httpPort[1] = event.result().actualPort();
+                            startHttps.complete();
+                        } else {
+                            startTimer.touch("https:listen failed, {}", event.cause().getMessage());
+                            LOG.error("https:listen failed", event.cause());
+                            startHttps.fail(event.cause());
+                        }
+                    });
+            shutdownActions.add(() -> {
+                LOG.info("Shutting down httpsServer");
+                httpsServer.close().toCompletionStage().toCompletableFuture().join();
+            });
+        }
 
         Future.all(startHttp.future(), startHttps.future())
                 .onSuccess(event -> {

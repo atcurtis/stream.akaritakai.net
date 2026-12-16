@@ -39,7 +39,8 @@ public class LogFetchHandler extends AbstractHandler<LogFetchRequest>
                     .setChunked(true)
                     .putHeader(HttpHeaders.CONTENT_TYPE, "text/plain")
                     .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-            response.write("Start\r\n");
+            // Send the headers now, so the dashboard knows it is connected before any log output.
+            response.writeHead();
             _waitForBytes.thenAccept(new Consumer<byte[]>() {
                 private boolean end;
                 @Override
@@ -67,7 +68,7 @@ public class LogFetchHandler extends AbstractHandler<LogFetchRequest>
                     response.end();
                 }
             });
-            LOG.info("log listener from {}", httpRequest.remoteAddress());
+            LOG.debug("log listener from {}", httpRequest.remoteAddress());
         } catch (Exception e) {
             handleFailure("Failed", response, e);
         }

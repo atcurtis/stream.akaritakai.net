@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import lombok.Builder;
+import lombok.ToString;
 import lombok.Value;
 import net.akaritakai.stream.json.DurationToNumberConverter;
 import net.akaritakai.stream.json.InstantToNumberConverter;
@@ -20,7 +21,7 @@ import net.akaritakai.stream.json.NumberToInstantConverter;
 @Builder
 @JsonDeserialize(builder = StreamStartRequest.StreamStartRequestBuilder.class)
 public class StreamStartRequest {
-  String key;
+  @ToString.Exclude String key;
   @JsonInclude(Include.NON_NULL) String name;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = DurationToNumberConverter.class) Duration seekTime;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = DurationToNumberConverter.class) Duration delay;

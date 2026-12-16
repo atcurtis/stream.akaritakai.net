@@ -32,7 +32,7 @@
                 return "The stream has ended"; // The stream has ended but we haven't gotten the OFFLINE message yet
               } else {
                 const timeUntil = (this.startTime - this.now) / 1000;
-                return "The stream will start in " + videojs.formatTime(timeUntil, 1);
+                return "The stream will start in " + videojs.time.formatTime(timeUntil, 1);
               }
             }
           }

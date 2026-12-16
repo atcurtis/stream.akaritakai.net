@@ -20,6 +20,9 @@ emoji.use_sheet = true;
 emoji.img_sets.apple.sheet = convsheet_apple;
 emoji.img_sets.google.sheet = convsheet_google;
 emoji.img_sets.twitter.sheet = convsheet_twitter;
+// The sheet is large (about 20 MB), so start fetching it now rather than when the first emoji
+// is shown. Only the default "apple" set is used.
+new Image().src = convsheet_apple;
 emoji.allow_caps = true;
 emoji.allow_native = true;
 emoji.addAliases({

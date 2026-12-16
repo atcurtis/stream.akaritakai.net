@@ -94,6 +94,7 @@ public class AwsS3Client {
                     .playlist(metadata.getPlaylist())
                     .duration(metadata.getDuration())
                     .live(metadata.isLive())
+                    .thumb(metadata.getThumb())
                     .build())
             .build();
   }

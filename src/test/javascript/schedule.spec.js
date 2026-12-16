@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded}
+import {toCreateTriggerRequest, toTriggerForm, toJobForm, toUpdateJobRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded, jobRows, jobLabel}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -183,4 +183,145 @@ test('keepExpandedCarriesOpenDetailsAcrossARefresh', () => {
   const before = [{id: 'a', _showDetails: true}, {id: 'b', _showDetails: false}, {id: 'gone', _showDetails: true}];
   const after = keepExpanded(before, [{id: 'a'}, {id: 'b'}, {id: 'new'}]);
   assert.deepEqual(after.map(r => [r.id, !!r._showDetails]), [['a', true], ['b', false], ['new', false]]);
+});
+
+test('jobDataValuesKeepLinefeeds', () => {
+  const request = toCreateTriggerRequest({...base, data: [{key: 'message', value: 'line one\nline two\n'}]}, NOW);
+  assert.equal(request.jobDataMap.message, 'line one\nline two\n');
+});
+
+test('jobDataValueBoxesGrowWithTheirLines', async () => {
+  const {valueRows} = await import('../../main/javascript/dashboard/jobDataHint.js');
+  assert.equal(valueRows(''), 1);
+  assert.equal(valueRows(null), 1);
+  assert.equal(valueRows('one line'), 1);
+  assert.equal(valueRows('line one\nline two'), 2);
+  assert.equal(valueRows('1\n2\n3\n4\n5\n6\n7\n8\n9\n10'), 8);
+});
+
+test('jobRowsSortByIdAndMarkRunningJobs', () => {
+  const jobs = [{key: {name: 'StreamPlay', group: 'DEFAULT'}, description: 'Plays'},
+    {key: {name: 'ChatSend', group: 'DEFAULT'}, jobDataMap: {message: 'hi'}}];
+  const current = [{jobDetail: {key: {name: 'StreamPlay', group: 'DEFAULT'}}}];
+  const rows = jobRows(jobs, current);
+  assert.deepEqual(rows.map(r => [r.id, r.running]), [['DEFAULT.ChatSend', false], ['DEFAULT.StreamPlay', true]]);
+  assert.deepEqual(rows[0].jobDataMap, {message: 'hi'});
+  assert.equal(rows[1].description, 'Plays');
+});
+
+test('jobRowsKeepOpenDetailsAcrossARefresh', () => {
+  const before = jobRows([{key: {name: 'ChatSend', group: 'DEFAULT'}}], []).map(r => ({...r, _showDetails: true}));
+  const after = keepExpanded(before, jobRows([{key: {name: 'ChatSend', group: 'DEFAULT'}}], []));
+  assert.equal(after[0]._showDetails, true);
+});
+
+test('jobLabelMarksAJobThatCannotBeLoaded', () => {
+  assert.equal(jobLabel({key: {name: 'ChatSend'}}), 'DEFAULT.ChatSend');
+  assert.equal(jobLabel({key: {name: 'New', group: 'g'}, error: 'class not found'}), 'g.New (unavailable)');
+});
+
+/** What /quartz/triggers reports for a trigger made from a create request. */
+function asTrigger(request) {
+  const cron = request.schedule.type === 'CRON';
+  return {
+    key: request.triggerKey, job: request.jobKey, jobDataMap: request.jobDataMap,
+    description: request.description == null ? null : request.description,
+    scheduleType: request.schedule.type,
+    cronExpression: cron ? request.schedule.cronExpression : null,
+    timeZone: cron ? request.schedule.timeZone : null,
+    startTime: request.startAt, repeatCount: cron ? null : 0,
+  };
+}
+
+/** A form, saved, read back into the form, and saved again, gives the same request. */
+function roundTrip(form) {
+  const request = toCreateTriggerRequest(form, NOW);
+  const {form: readBack} = toTriggerForm(asTrigger(request));
+  assert.deepEqual(toCreateTriggerRequest(readBack, NOW), request);
+  return readBack;
+}
+
+test('editReadsAOnceTriggerBackAsOnceAtItsLocalDateAndTime', () => {
+  const form = roundTrip(base);
+  assert.equal(form.when, 'once');
+  assert.equal(form.date, '2026-12-10');
+  assert.equal(form.time, '17:00');
+  assert.equal(form.timeZone, 'America/Los_Angeles');
+});
+
+test('editReadsDailyAndWeeklyCronBackAsTheirChoices', () => {
+  const daily = roundTrip({...base, when: 'daily', time: '09:05', timeZone: 'Europe/London'});
+  assert.deepEqual([daily.when, daily.time, daily.timeZone], ['daily', '09:05', 'Europe/London']);
+  const weekly = roundTrip({...base, when: 'weekly', days: ['THU', 'MON'], time: '17:30'});
+  assert.deepEqual([weekly.when, weekly.days, weekly.time], ['weekly', ['MON', 'THU'], '17:30']);
+});
+
+test('editReadsAnyOtherCronBackAsCron', () => {
+  const form = roundTrip({...base, when: 'cron', cron: '0 0/15 9-17 ? * MON-FRI'});
+  assert.deepEqual([form.when, form.cron], ['cron', '0 0/15 9-17 ? * MON-FRI']);
+  assert.equal(roundTrip({...base, when: 'cron', cron: '0 0 12 ? * SUN,FUNDAY'}).when, 'cron');
+});
+
+test('editKeepsTheNameGroupJobDescriptionAndMultiLineData', () => {
+  const data = [{key: 'message', value: '${localStorage:a} line one\n   line two'}, {key: 'nickname', value: '\u{1F449}'}];
+  const form = roundTrip({...base, group: 'SBAM', description: 'Lineup', job: {name: 'ChatSend', group: 'DEFAULT'},
+    data});
+  assert.deepEqual([form.name, form.group, form.description], ['lineup', 'SBAM', 'Lineup']);
+  assert.deepEqual(form.job, {name: 'ChatSend', group: 'DEFAULT'});
+  assert.deepEqual(form.data, data);
+});
+
+test('editOffersOneEmptyDataRowWhenThereIsNoData', () => {
+  assert.deepEqual(roundTrip({...base, data: []}).data, [{key: '', value: ''}]);
+});
+
+test('editKeepsAScheduleTheFormCannotExpress', () => {
+  const repeating = {key: {name: 'poll', group: 'DEFAULT'}, job: {name: 'Script', group: 'DEFAULT'},
+    jobDataMap: {a: '1'}, description: null, scheduleType: 'SIMPLE', repeatCount: -1, repeatInterval: 30000,
+    startTime: NOW};
+  const {form, scheduleEditable} = toTriggerForm(repeating);
+  assert.equal(scheduleEditable, false);
+  assert.equal(form.when, 'keep');
+  const request = toCreateTriggerRequest(form, NOW);
+  assert.equal(request.schedule, undefined);
+  assert.equal(request.startAt, undefined);
+  assert.deepEqual(request.jobDataMap, {a: '1'});
+  assert.equal(toTriggerForm({...repeating, scheduleType: 'CALENDAR'}).scheduleEditable, false);
+});
+
+test('editReadsAScheduleTheFormCanExpressAsEditable', () => {
+  assert.equal(toTriggerForm(asTrigger(toCreateTriggerRequest(base, NOW))).scheduleEditable, true);
+});
+
+const scriptJob = {
+  key: {name: 'lineup', group: 'SBAM'}, clazz: 'net.akaritakai.stream.scheduling.jobs.ScriptJob',
+  description: 'Posts the lineup', durable: true, recoverable: true,
+  jobDataMap: {message: 'line one\n  line two', nickname: '\u{1F449}'},
+};
+
+test('editingAJobChangesOnlyItsDescriptionDurabilityAndData', () => {
+  const form = toJobForm(scriptJob);
+  assert.deepEqual(form, {name: 'lineup', group: 'SBAM', jobClass: scriptJob.clazz, description: 'Posts the lineup',
+    durable: true, data: [{key: 'message', value: 'line one\n  line two'}, {key: 'nickname', value: '\u{1F449}'}]});
+  form.name = 'renamed';
+  form.jobClass = 'other';
+  form.description = '';
+  form.durable = false;
+  form.data.push({key: ' extra ', value: '1'}, {key: '', value: 'dropped'});
+  assert.deepEqual(toUpdateJobRequest(scriptJob, form), {
+    jobKey: {name: 'lineup', group: 'SBAM'}, jobClass: scriptJob.clazz, description: undefined,
+    durability: false, shouldRecover: true,
+    jobDataMap: {message: 'line one\n  line two', nickname: '\u{1F449}', extra: '1'},
+    shouldReplace: true, storeNonDurableWhileAwaitingScheduling: true,
+  });
+});
+
+test('editingAJobWithoutDataOrGroupStartsEmpty', () => {
+  const job = {key: {name: 'x'}, clazz: 'C', durable: false, recoverable: false};
+  assert.deepEqual(toJobForm(job), {name: 'x', group: 'DEFAULT', jobClass: 'C', description: '', durable: false,
+    data: []});
+  const request = toUpdateJobRequest(job, toJobForm(job));
+  assert.deepEqual(request.jobKey, {name: 'x', group: 'DEFAULT'});
+  assert.deepEqual(request.jobDataMap, {});
+  assert.equal(request.shouldRecover, false);
 });

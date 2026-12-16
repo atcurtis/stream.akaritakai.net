@@ -17,7 +17,18 @@ public class Msg implements ChatCommand {
 
     @Override
     public ChatMessage execute(ChatSendRequest request, String args, Response response) {
-        String[] target = args.split("\\s+", 2);
+        String[] target = args.strip().split("\\s+", 2);
+        if (target.length < 2) {
+            return response.send(ChatSendRequest.builder()
+                            .messageType(ChatMessageType.TEXT)
+                            .message("Usage: /msg nick message")
+                            .nickname("\uD83E\uDD16")
+                            .source(Util.ANY)
+                            .build(),
+                    ChatTarget.builder()
+                            .uuid(request.getUuid())
+                            .build());
+        }
 
         return response.send(ChatSendRequest.builder()
                         .messageType(ChatMessageType.TEXT)

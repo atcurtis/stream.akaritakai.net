@@ -4,7 +4,9 @@ import io.netty.handler.codec.DecoderResult;
 import io.vertx.core.*;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.*;
+import io.netty.buffer.ByteBufAllocator;
 import io.vertx.core.internal.http.HttpServerRequestInternal;
+import io.vertx.core.internal.http.QueryParamDecoder;
 import io.vertx.core.internal.ContextInternal;
 import io.vertx.core.net.HostAndPort;
 import io.vertx.core.net.NetSocket;
@@ -225,17 +227,7 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
 
         @Override
         public @Nullable HostAndPort authority() {
-            return new HostAndPort() {
-                @Override
-                public String host() {
-                    return _source.getHost();
-                }
-
-                @Override
-                public int port() {
-                    return _source.getPort();
-                }
-            };
+            return HostAndPort.authority(_source.getHost(), _source.getPort());
         }
 
         @Override
@@ -262,6 +254,11 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         @Override
         public String getParamsCharset() {
             return routingContext.request().getParamsCharset();
+        }
+
+        @Override
+        public MultiMap params() {
+            return params(false);
         }
 
         @Override
@@ -376,6 +373,16 @@ public class ReadAheadProxyHandler implements Handler<RoutingContext> {
         @Override
         public Object metric() {
             return ((HttpServerRequestInternal) routingContext.request()).metric();
+        }
+
+        @Override
+        public ByteBufAllocator allocator() {
+            return ((HttpServerRequestInternal) routingContext.request()).allocator();
+        }
+
+        @Override
+        public QueryParamDecoder queryParamDecoder() {
+            return ((HttpServerRequestInternal) routingContext.request()).queryParamDecoder();
         }
     }
 }

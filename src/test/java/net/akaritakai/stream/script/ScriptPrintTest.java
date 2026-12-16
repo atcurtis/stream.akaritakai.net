@@ -75,7 +75,7 @@ public class ScriptPrintTest {
                     start.await(10, TimeUnit.SECONDS);
                     return run(manager, token + "-" + UUID.randomUUID(),
                             "for (var i = 0; i < " + lines + "; i++) { print('" + token + " line ' + i); "
-                                    + "var until = Date.now() + 1; while (Date.now() < until) {} }");
+                                    + "sleep(1); }");
                 }));
             }
             for (int s = 0; s < scripts; s++) {

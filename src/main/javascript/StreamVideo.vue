@@ -7,6 +7,7 @@
 <script>
   import {mapGetters, mapState} from 'vuex';
   import videojs from 'video.js/core'; // we only need the core library because we are not including http-streaming
+  import {expectedPosition, shouldReload} from './playback.js';
 
   // video.js's http-streaming library is awful and broken. Fun unfixed bugs include:
   // - Being unable to play UHD content (or content with HLS segments that are too big)
@@ -22,10 +23,12 @@
   function HlsJsHandler(source, tech) {
     const el = tech.el();
     let duration = null;
+    const startPosition = source.startPosition ?? -1; // -1 lets hls.js choose
     const hls = this.hls = new Hls({
       debug: process.env.NODE_ENV === "development",
       enableWorker: true,
-      maxBufferSize: 40*1000*1000
+      maxBufferSize: 40*1000*1000,
+      startPosition
     });
 
     this.dispose = () => {
@@ -54,7 +57,8 @@
         if (data.fatal) {
           switch (data.type) {
             case Hls.ErrorTypes.NETWORK_ERROR:
-              hls.startLoad();
+              // Nothing is at the current time yet if we were still loading the start
+              hls.startLoad(el.currentTime > 0 ? -1 : startPosition);
               break;
             case Hls.ErrorTypes.MEDIA_ERROR:
               hls.recoverMediaError();
@@ -91,8 +95,17 @@
     }, 0);
   }
 
+  const MAX_START_DRIFT_SECONDS = 0.5;
+
   export default {
     name: 'stream-video',
+    props: {
+      // Until the stream has started, we only load it
+      started: {
+        type: Boolean,
+        required: true
+      }
+    },
     computed: {
       ...mapState('stream', [
         'status',
@@ -111,7 +124,9 @@
       return {
         player: null,
         state: 'STOPPED',
-        userControllingVolume: false
+        userControllingVolume: false,
+        loadFailed: false,
+        loadBegan: null
       }
     },
     watch: {
@@ -120,16 +135,35 @@
         if (this.state === 'STARTED' && this.player.paused()) {
           this.playStream();
         }
+      },
+      started() {
+        if (this.started) {
+          if (shouldReload({
+            buffered: this.player.bufferedEnd() > 0, // buffered() has an empty range when there is nothing
+            failed: this.loadFailed,
+            loadingMs: performance.now() - this.loadBegan
+          })) {
+            this.loadStream();
+          }
+          this.playStream();
+        }
+      },
+      seekTime() {
+        if (!this.started) {
+          this.loadStream(); // what we have loaded is from the wrong place
+        }
       }
     },
     mounted() {
-      // Stream has started and is running, and we have rendered our content
+      // Stream is running or about to start, and we have rendered our content
 
       // Create the video player
       this.player = videojs(this.$refs.video, {
         // Specifies the controls we want
         controls: true,
         bigPlayButton: false,
+        preload: 'auto', // only native playback uses this: hls.js always loads
+        autoplay: false, // we play the stream ourselves once it has started
         controlBar: {
           playToggle: false,
           progressControl: false,
@@ -164,7 +198,7 @@
             // Only called if the stream is pre-recorded
             const currentTime = this.player_.currentTime();
             const duration = this.player_.duration();
-            const timeString = videojs.formatTime(currentTime, 1) + " / " + videojs.formatTime(duration, 1);
+            const timeString = videojs.time.formatTime(currentTime, 1) + " / " + videojs.time.formatTime(duration, 1);
             videojs.dom.emptyEl(this.el());
             videojs.dom.appendContent(this.el(), mediaName + " - " + timeString);
           }
@@ -178,37 +212,29 @@
       }
 
       // Handle updating quality info
-      this.player.on('progress', () => {
-        try {
-          const player = this.player;
-          const hls = player.tech({ IWillNotUseThisInPlugins: true }).sourceHandler_.hls;
-          const currentQuality = hls.levels[hls.currentLevel];
-          const quality = () => {
-            if (!currentQuality || !currentQuality.width || !currentQuality.height || !currentQuality.bitrate) {
-              return null;
-            } else {
-              const width = Math.round(currentQuality.width);
-              const height = Math.round(currentQuality.height);
-              const kbps = Math.round(currentQuality.bitrate / 1000);
-              return width + "x" + height + "@" + kbps + "k";
-            }
-          }
-          const bandwidth = () => isNaN(hls.bandwidthEstimate) ? null : Math.round(hls.bandwidthEstimate)
-          const position = () => player.currentTime();
-          this.$store.dispatch('stream/updateQualityInfo', {
-            quality: quality(),
-            bandwidth: bandwidth(),
-            position: position(),
-            now: this.time
+      this.player.on('progress', this.reportQuality);
+      this.player.on('volumechange', () => {
+        if (this.started) {
+          this.$store.dispatch('stream/updateMutedInfo', {
+            muted: this.player.muted()
           });
-        } catch (_) {
-          // No support for hls.js
         }
       });
-      this.player.on('volumechange', () => {
-        this.$store.dispatch('stream/updateMutedInfo', {
-          muted: this.player.muted()
-        });
+
+      // Remember whether loading has failed, so that we can load again when the stream starts
+      const tech = this.player.tech({ IWillNotUseThisInPlugins: true });
+      tech.on(Hls.Events.ERROR, () => {
+        this.loadFailed = true;
+      });
+      tech.on(Hls.Events.FRAG_BUFFERED, () => {
+        this.loadFailed = false;
+      });
+
+      // Native playback has no start position, so we seek there. It ignores seeks before this event.
+      this.player.on('loadedmetadata', () => {
+        if (!this.started && Math.abs(this.streamPosition() - this.player.currentTime()) > MAX_START_DRIFT_SECONDS) {
+          this.player.currentTime(this.streamPosition());
+        }
       });
 
       // Handle drifts during playback (also fixes race conditions for play + seek on Android)
@@ -216,10 +242,7 @@
         this.player.on('durationchange', () => {
           // The stream can only be seeked if it is pre-recorded
           if (this.state === 'STARTED') {
-            const startTime = this.startTime; // the time the stream started
-            const seekTimeMs = this.seekTime; // where the stream was seeked to when the stream started
-            const now = new Date().getTime() + this.offset; // the current time
-            const seekTime = ((now - startTime) + seekTimeMs) / 1000.0;
+            const seekTime = this.streamPosition();
             if (seekTime - this.player.currentTime() > 2) { // 2 second drift is too much
               this.player.currentTime(seekTime);
             }
@@ -234,6 +257,7 @@
 
       // Recover any errors that might occur
       this.player.on('error', () => {
+        this.loadFailed = true;
         try {
           const hls = this.player.tech({ IWillNotUseThisInPlugins: true }).sourceHandler_.hls;
           hls.recoverMediaError();
@@ -255,13 +279,9 @@
       console.log("src="+this.playlist);
 
       // Load the stream
-      this.player.src({
-        "type": "application/x-mpegURL",
-        "src": this.playlist
-      });
-      this.player.load();
+      this.loadStream();
 
-      // Start the steam and seek to the appropriate location
+      // Start the stream and seek to the appropriate location, if it has started already
       this.playStream();
     },
     beforeDestroy() {
@@ -280,8 +300,20 @@
       });
     },
     methods: {
+      loadStream() {
+        this.loadFailed = false;
+        this.loadBegan = performance.now();
+        this.player.error(null);
+        this.player.src({
+          "type": "application/x-mpegURL",
+          "src": this.playlist,
+          // The stream can only be seeked if it is pre-recorded
+          ...(this.live ? {} : {startPosition: this.streamPosition()})
+        });
+        this.player.load();
+      },
       playStream() {
-        if (this.state === 'STARTING') {
+        if (!this.started || this.state === 'STARTING') {
           return;
         }
         this.state = 'STARTING';
@@ -306,16 +338,49 @@
         this.seekStream();
         this.userControllingVolume = true;
         this.state = 'STARTED';
+        this.reportQuality(); // a full buffer may not progress for a while
       },
       seekStream() {
         // Seeks the stream to the appropriate location
         // Note: We assume the stream has already started and is running
         if (!this.live) { // The stream can only be seeked if it is pre-recorded
-          const startTime = this.startTime; // the time the stream started
-          const seekTimeMs = this.seekTime; // where the stream was seeked to when the stream started
-          const now = new Date().getTime() + this.offset; // the current time
-          const seekTime = ((now - startTime) + seekTimeMs) / 1000.0;
-          this.player.currentTime(seekTime);
+          const seekTime = this.streamPosition();
+          if (Math.abs(seekTime - this.player.currentTime()) > MAX_START_DRIFT_SECONDS) {
+            this.player.currentTime(seekTime);
+          }
+        }
+      },
+      streamPosition() {
+        return expectedPosition(this.$store.state.stream, new Date().getTime() + this.offset);
+      },
+      reportQuality() {
+        if (!this.started) {
+          return;
+        }
+        try {
+          const player = this.player;
+          const hls = player.tech({ IWillNotUseThisInPlugins: true }).sourceHandler_.hls;
+          const currentQuality = hls.levels[hls.currentLevel];
+          const quality = () => {
+            if (!currentQuality || !currentQuality.width || !currentQuality.height || !currentQuality.bitrate) {
+              return null;
+            } else {
+              const width = Math.round(currentQuality.width);
+              const height = Math.round(currentQuality.height);
+              const kbps = Math.round(currentQuality.bitrate / 1000);
+              return width + "x" + height + "@" + kbps + "k";
+            }
+          }
+          const bandwidth = () => isNaN(hls.bandwidthEstimate) ? null : Math.round(hls.bandwidthEstimate)
+          const position = () => player.currentTime();
+          this.$store.dispatch('stream/updateQualityInfo', {
+            quality: quality(),
+            bandwidth: bandwidth(),
+            position: position(),
+            now: this.time
+          });
+        } catch (_) {
+          // No support for hls.js
         }
       }
     }

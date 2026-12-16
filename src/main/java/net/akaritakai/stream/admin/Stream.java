@@ -39,7 +39,7 @@ public class Stream extends AbstractCommand{
                 request.put("delay", opt.delay.toMillis());
             }
             if (opt.seekTime != null) {
-                request.put("seekTime", opt.delay.toMillis());
+                request.put("seekTime", opt.seekTime.toMillis());
             }
             if (opt.startAt != null) {
                 request.put("startAt", opt.startAt.toEpochMilli());
@@ -47,6 +47,24 @@ public class Stream extends AbstractCommand{
             IOUtils.write(request.toString(), os, StandardCharsets.UTF_8);
         }
         log.info("Start response: {}", IOUtils.toString(connection.getInputStream(), StandardCharsets.UTF_8));
+    }
+
+    public void prefetch() throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) uri("/stream/prefetch", null).toURL().openConnection();
+        connection.setDoOutput(true);
+        connection.setDoInput(true);
+        connection.setRequestMethod("POST");
+        connection.setRequestProperty("content-type", "application/json");
+        try (OutputStream os = connection.getOutputStream()) {
+            JsonObject request = JsonObject.of(
+                    "key", opt.apiKey,
+                    "name", opt.video);
+            if (opt.seekTime != null) {
+                request.put("seekTime", opt.seekTime.toMillis());
+            }
+            IOUtils.write(request.toString(), os, StandardCharsets.UTF_8);
+        }
+        log.info("Prefetch response: {}", IOUtils.toString(connection.getInputStream(), StandardCharsets.UTF_8));
     }
 
     public void resume() throws Exception {
@@ -62,7 +80,7 @@ public class Stream extends AbstractCommand{
                 request.put("delay", opt.delay.toMillis());
             }
             if (opt.seekTime != null) {
-                request.put("seekTime", opt.delay.toMillis());
+                request.put("seekTime", opt.seekTime.toMillis());
             }
             if (opt.startAt != null) {
                 request.put("startAt", opt.startAt.toEpochMilli());

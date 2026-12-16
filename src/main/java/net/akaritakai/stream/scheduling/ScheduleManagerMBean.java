@@ -65,6 +65,13 @@ public interface ScheduleManagerMBean extends NotificationEmitter {
 
     Instant scheduleJob(Trigger trigger) throws SchedulerException;
 
+    /** Replaces the existing trigger with trigger's key, keeping it paused if it was; its next fire time. */
+    Instant rescheduleTrigger(Trigger trigger) throws SchedulerException;
+
+    /** Gives a trigger a new description and job data, keeping its schedule and paused state; its next fire time. */
+    Instant updateTriggerData(KeyEntry triggerKey, KeyEntry jobKey, String description, Map<String, String> jobDataMap)
+            throws SchedulerException;
+
     /** Trigger history, newest first. */
     List<HistoryEntry> getHistory(int limit) throws SQLException;
 }

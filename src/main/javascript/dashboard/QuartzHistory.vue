@@ -1,7 +1,6 @@
 <template>
-  <div class="text-left mt-4">
+  <div class="text-left">
     <div class="d-flex align-items-center mb-2">
-      <h5 class="mb-0 mr-3">Recent firings</h5>
       <b-button size="sm" variant="outline-secondary" @click="refresh()">Refresh</b-button>
     </div>
     <b-table small striped head-variant="light" :fields="fields" :items="events" :busy="loading"
@@ -21,6 +20,7 @@
 <script>
   import {post, errorMessage} from './scheduling/api.js';
   import {formatLocal, formatDuration} from './scheduling/schedule.js';
+  import {followSchedulerEvents} from './scheduling/events.js';
 
   export default {
     name: 'quartz-history',
@@ -40,6 +40,13 @@
     },
     mounted() {
       this.refresh();
+      // Refresh whenever the scheduler reports a change, while the tab is open.
+      this.stopEvents = followSchedulerEvents(this.$store, () => this.refresh({quiet: true}));
+    },
+    beforeDestroy() {
+      if (this.stopEvents) {
+        this.stopEvents();
+      }
     },
     methods: {
       formatLocal,

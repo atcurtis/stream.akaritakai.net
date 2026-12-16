@@ -14,6 +14,10 @@ import java.util.List;
 public interface ChatManagerMBean extends NotificationEmitter {
     SchedulerAttribute<ObjectName> KEY = SchedulerAttribute.instanceOf(ChatManagerMBean.class.getName(), ObjectName.class) ;
 
+    default ChatSendRequest.ChatSendRequestBuilder chatSendRequestBuilder() {
+        return ChatSendRequest.builder();
+    }
+
     void sendMessage(@Nonnull ChatSendRequest request);
     void sendCommand(@Nonnull ChatSendRequest request);
     void disableChat();
@@ -23,6 +27,8 @@ public interface ChatManagerMBean extends NotificationEmitter {
     List<String> listEmojis(String regexp, int limit);
     void setCustomEmoji(String token, String url);
     String getCustomEmoji(String token);
+    /** Removes a custom emoji; false when there was none by that name. */
+    boolean removeCustomEmoji(String token);
     long getPosition();
     Instant getEpoch();
     boolean isEnabled();

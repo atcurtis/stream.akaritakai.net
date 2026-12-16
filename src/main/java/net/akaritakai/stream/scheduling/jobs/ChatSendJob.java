@@ -4,8 +4,11 @@ import net.akaritakai.stream.chat.ChatManagerMBean;
 import net.akaritakai.stream.handler.Util;
 import net.akaritakai.stream.models.chat.ChatMessageType;
 import net.akaritakai.stream.models.chat.request.ChatSendRequest;
+import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
+
+import java.util.Objects;
 
 public class ChatSendJob extends AbstractChatJob {
     /** What the job does and the job data it reads; shown on the dashboard. */
@@ -14,12 +17,17 @@ public class ChatSendJob extends AbstractChatJob {
 
     @Override
     protected void execute1(JobExecutionContext context, ChatManagerMBean chatManager) throws JobExecutionException {
-        ChatSendRequest request = ChatSendRequest.builder()
-                .messageType(ChatMessageType.valueOf(context.get(ChatMessageType.class.getSimpleName()).toString()))
-                .nickname(context.get("nickname").toString())
-                .message(context.get("message").toString())
+        chatManager.sendMessage(buildRequest(context.getMergedJobDataMap()));
+    }
+
+    /** The request the job data describes; it was read from context.get, which never sees the job data. */
+    public static ChatSendRequest buildRequest(JobDataMap data) {
+        return ChatSendRequest.builder()
+                .messageType(ChatMessageType.valueOf(Objects.requireNonNull(
+                        data.getString(ChatMessageType.class.getSimpleName()), "ChatMessageType is required")))
+                .nickname(Objects.requireNonNull(data.getString("nickname"), "nickname is required"))
+                .message(Objects.requireNonNull(data.getString("message"), "message is required"))
                 .source(Util.ANY)
                 .build();
-        chatManager.sendMessage(request);
     }
 }

@@ -47,4 +47,26 @@ public class ConfigDefaultsTest {
         assertNotNull(opt.config);
         assertEquals(Integer.valueOf(8443), opt.sslPort);
     }
+
+    @Test
+    public void aNegativeSslPortInTheConfigFileTurnsHttpsOff() {
+        Options opt = options(ConfigData.builder().port(18080).sslPort(-1).build());
+        Main.applyConfigDefaults(opt);
+        assertFalse(opt.isSslEnabled());
+    }
+
+    @Test
+    public void aNegativeSslPortOnTheCommandLineTurnsHttpsOff() {
+        Options opt = options(ConfigData.builder().port(18080).sslPort(18443).build());
+        opt.sslPort = -1;
+        Main.applyConfigDefaults(opt);
+        assertFalse(opt.isSslEnabled());
+    }
+
+    @Test
+    public void httpsIsOnByDefault() {
+        Options opt = options(ConfigData.builder().port(18080).build());
+        Main.applyConfigDefaults(opt);
+        assertTrue(opt.isSslEnabled());
+    }
 }
