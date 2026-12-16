@@ -34,7 +34,8 @@ public class Msg implements ChatCommand {
         if (recipient == null) {
             return response.send(ChatSendRequest.builder()
                             .messageType(ChatMessageType.TEXT)
-                            .message("Nobody is using the nick " + target[0])
+                            // No nick has a colon, and an :emote: would be shown as one
+                            .message("Nobody is using the nick " + target[0].replace(":", ""))
                             .nickname("\uD83E\uDD16")
                             .source(Util.ANY)
                             .build(),
