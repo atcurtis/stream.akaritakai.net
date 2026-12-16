@@ -17,15 +17,12 @@ You need a Java 25 runtime, with the `JAVA_HOME` environment variable pointing t
 {
   "apiKey": "choose-a-long-random-key",
   "port": 8080,
-  "webRootDir": "/webroot",
   "mediaRootDir": "media"
 }
 ```
 
 - `apiKey` is the password for the dashboard and for everything else that controls the server. Anyone who has it
   can run scripts on your server, so make it long and random, and keep `config.json` private.
-- `webRootDir` must be exactly `/webroot`. The web pages are inside the program, and this is where. Without it
-  every page is "not found".
 - `mediaRootDir` is the folder that holds your films; see [Preparing media](media.md). The server doesn't start
   without it, unless it [reads the list from Amazon S3](#films-described-in-amazon-s3).
 
@@ -56,6 +53,7 @@ Include `index.html` in the address you give people: the bare address shows an e
 | `sslCertFile`, `sslKeyFile` | none | Your own certificate and its private key. See [HTTPS](#https). |
 | `bind` | `0.0.0.0` | Address to listen on. Use `127.0.0.1` when only a proxy on the same machine should connect. |
 | `bindSsl` | same as `bind` | Address to listen on for HTTPS, if it should differ. See [HTTPS for others, HTTP for yourself](#https-for-others-http-for-yourself). |
+| `webRootDir` | `/webroot` | Where the web pages are inside the program. Leave it out, unless you serve them [from a CDN](#web-pages-from-a-cdn). |
 | `logRequestInfo` | `false` | Logs every request with its headers. Useful when setting up a proxy. |
 | `development` | `false` | For working on the program: lets web pages from other sites read the server's responses, and always reads films from `mediaRootDir`. |
 
@@ -185,6 +183,17 @@ response that keeps the dashboard up to date.
 
 If only you use the dashboard, consider letting only your own network reach the addresses in its row that
 viewers don't need.
+
+## Web pages from a CDN
+
+The web pages are inside the program, and the server finds them by itself. If a CDN (content delivery network)
+serves them instead, you can stop the server from serving its own copy by setting `webRootDir` to a folder that
+doesn't exist, such as `"/none"`.
+
+- Give the CDN the files from `target/generated-resources/webroot`, which [building the server](../../README.md#build-instructions)
+  creates. Replace them whenever you update the server.
+- The pages look for the server at the address they were loaded from. So the CDN has to pass everything else on to
+  your server, WebSockets included, like the [proxy above](#behind-a-reverse-proxy).
 
 ## Fetching media from another server
 

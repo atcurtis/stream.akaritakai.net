@@ -79,6 +79,23 @@ public class ConfigDefaultsTest {
     }
 
     @Test
+    public void theWebPagesAreServedUnlessAnotherFolderIsNamed() {
+        assertEquals("/webroot", Main.webRoot(ConfigData.builder().build()));
+        // An empty one would serve everything on the class path
+        assertEquals("/webroot", Main.webRoot(ConfigData.builder().webRootDir(" ").build()));
+        assertEquals("/none", Main.webRoot(ConfigData.builder().webRootDir("/none").build()));
+    }
+
+    @Test
+    public void mediaRootDirIsNeededUnlessFilmsAreListedInS3() {
+        assertTrue(Main.isMediaRootDirMissing(ConfigData.builder().build()));
+        assertFalse(Main.isMediaRootDirMissing(ConfigData.builder().mediaRootDir("media").build()));
+        assertFalse(Main.isMediaRootDirMissing(ConfigData.builder().awsDirectory(true).build()));
+        // Development mode reads films from the folder even then
+        assertTrue(Main.isMediaRootDirMissing(ConfigData.builder().awsDirectory(true).development(true).build()));
+    }
+
+    @Test
     public void httpsIsOnByDefault() {
         Options opt = options(ConfigData.builder().port(18080).build());
         Main.applyConfigDefaults(opt);
