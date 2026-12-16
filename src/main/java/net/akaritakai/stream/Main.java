@@ -29,6 +29,7 @@ import net.akaritakai.stream.chat.FortuneStore;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.config.DurationArgumentType;
+import net.akaritakai.stream.config.InstantArgumentType;
 import net.akaritakai.stream.config.Options;
 import net.akaritakai.stream.config.ShutdownAction;
 import net.akaritakai.stream.debug.TouchTimer;
@@ -65,7 +66,6 @@ import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -176,7 +176,7 @@ public class Main {
                 .help("API Configuration requires SSL");
         argumentParser.addArgument("--delay").dest("delay").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
-        argumentParser.addArgument("--startAt").dest("startAt").type(Instant.class).help(FeatureControl.SUPPRESS);
+        argumentParser.addArgument("--startAt").dest("startAt").type(new InstantArgumentType()).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--host").dest("host").setDefault("localhost").help(FeatureControl.SUPPRESS);
         Subparsers subparsers = argumentParser.addSubparsers().metavar("COMMAND");
         Subparser run = subparsers.addParser("run").setDefault("command", Command.RUN)
@@ -196,7 +196,7 @@ public class Main {
                 .description("Start the stream");
         p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
         p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
-        p.addArgument("--startAt").dest("startAt").type(Instant.class);
+        p.addArgument("--startAt").dest("startAt").type(new InstantArgumentType());
         p.addArgument("video-name").dest("video");
 
         p = stream.addParser("prefetch").setDefault("command", Command.STREAM_PREFETCH)
@@ -212,7 +212,7 @@ public class Main {
                 .description("Resume the stream");
         p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
         p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
-        p.addArgument("--startAt").dest("startAt").type(Instant.class);
+        p.addArgument("--startAt").dest("startAt").type(new InstantArgumentType());
 
         Subparsers chat = subparsers.addParser("chat").description("Chat/Interactive Operations").addSubparsers();
         chat.addParser("clear").setDefault("command", Command.CHAT_CLEAR)

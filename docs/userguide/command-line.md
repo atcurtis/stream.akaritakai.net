@@ -45,6 +45,21 @@ Options before the command, such as `-f`, `--port`, `--apiKey` and `--host`, mus
 bin/xtreme -f config.json stream start --delay 60 --seekTime PT1M30S holiday-film
 ```
 
+`start` and `resume` also take `--startAt`, the time to begin:
+
+```bash
+bin/xtreme -f config.json stream start --startAt 19:00 holiday-film
+```
+
+Give one of:
+
+- a time of day on a 24-hour clock, `19:00` or `19:00:30`, in the time zone of the computer you run the command on. If
+  that time has passed, it means tomorrow;
+- a time from now, `PT5M`;
+- a date and time with its time zone, `2027-01-01T19:00:00Z` or `2027-01-01T19:00:00-08:00`.
+
+With both `--startAt` and `--delay`, the delay is added to the time.
+
 ## Chat
 
 | Command | What it does |
@@ -68,5 +83,5 @@ The exit status is 0 when the command worked. When it didn't, a long error appea
 | `unable to find valid certification path` | With `--sslApi true`: Java doesn't trust the server's [certificate](installing.md#https) |
 | `FileNotFoundException` | No such film, or its `metadata.json` can't be read |
 
-The `--startAt` option and the `chat setemoji` command are listed in the program's help but don't work in this version.
-Use `--delay`, or a [trigger](scheduling.md), and the dashboard's [Emojis tab](running-a-stream.md#emojis).
+The `chat setemoji` command is listed in the program's help but doesn't work in this version. Use the dashboard's
+[Emojis tab](running-a-stream.md#emojis).
