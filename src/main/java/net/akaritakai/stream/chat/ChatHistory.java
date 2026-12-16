@@ -36,11 +36,7 @@ public class ChatHistory {
     LOG.info("Current chat state = {}", this);
   }
 
-  public ChatMessage addMessage(ChatSendRequest request) {
-    return addMessage(request, null);
-  }
-
-  public ChatMessage addMessage(ChatSendRequest request, ChatTarget target) {
+  public ChatMessage addMessage(ChatSendRequest request, ChatTarget target, String nickColor) {
     ChatMessage message;
     if (request.getMessageType() == null) {
       throw new IllegalArgumentException("Malformed request");
@@ -56,6 +52,7 @@ public class ChatHistory {
               .build())
           .messageType(request.getMessageType())
           .nickname(request.getNickname())
+          .nickColor(nickColor)
           .message(request.getMessage())
           .timestamp(System.currentTimeMillis())
           .source(request.getSource())

@@ -8,7 +8,7 @@
           <template v-for="message in messages">
             <template v-if="message.messageType === 'TEXT'">
               <div class="chat-line">
-                <chat-text-line :emoji="emojiConv" :slackmoji="slackmojis" :nick="message.nickname" :message="message.message" :timestamp="message.timestamp"/>
+                <chat-text-line :emoji="emojiConv" :slackmoji="slackmojis" :nick="message.nickname" :nick-color="message.nickColor" :message="message.message" :timestamp="message.timestamp"/>
               </div>
             </template>
             <template v-if="message.messageType === 'EMOJI'">

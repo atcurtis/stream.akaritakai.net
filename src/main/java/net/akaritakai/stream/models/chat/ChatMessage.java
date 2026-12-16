@@ -18,6 +18,8 @@ public class ChatMessage {
   ChatSequence sequence;
   ChatMessageType messageType;
   String nickname;
+  /** The CSS colour to show the nick in. */
+  String nickColor;
   String message;
   Long timestamp;
   @JsonSerialize(converter = InetAddressToStringConverter.class)
@@ -32,6 +34,7 @@ public class ChatMessage {
         .sequence(sequence)
         .messageType(messageType)
         .nickname(nickname)
+        .nickColor(nickColor)
         .message(message)
         .timestamp(timestamp)
         .source(admin ? source : null)

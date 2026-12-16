@@ -2,6 +2,7 @@ package net.akaritakai.stream.handler.chat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.management.ManagementFactory;
@@ -182,6 +183,26 @@ public class ChatPrivacyTest {
       assertFalse(text, text.contains("secret"));
       assertFalse(text, text.contains(alice.id));
     }
+  }
+
+  private static String color(String text) throws Exception {
+    return MAPPER.readTree(text).get("message").get("nickColor").asText();
+  }
+
+  @Test
+  public void aTabKeepsItsColorAndTheNextToTakeItsNickGetsAnother() throws Exception {
+    Tab alice = new Tab();
+    alice.join("Alice");
+    alice.say("Alice", "/me says hello");
+    String color = color(alice.next("message"));
+    alice.say("Alicia", "/me has a new nick");
+    assertEquals(color, color(alice.next("message")));
+    alice.say("Alicia", "/msg Alicia hello me");
+    assertEquals(color, color(alice.next("message")));
+
+    Tab carol = new Tab();
+    carol.say("Alice", "/me says hello");
+    assertNotEquals(color, color(carol.next("message")));
   }
 
   @Test

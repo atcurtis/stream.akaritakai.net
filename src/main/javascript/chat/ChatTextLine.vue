@@ -1,7 +1,7 @@
 <template>
   <div class="chat-text-line">
     <span class="chat-line-time"><time>{{ time }}</time></span>
-    <span class="chat-line-nick" v-bind:style="{color: selectedNickColor}">{{ nick }}</span>
+    <span class="chat-line-nick" v-bind:style="{color: nickColor}">{{ nick }}</span>
     <span>: </span>
     <template v-for="part in messageParts">
       <template v-if="part.type === 'link'">
@@ -20,51 +20,13 @@
 <script>
   export default {
     name: 'chat-text-line',
-    data() {
-      return {
-        nickColors: [
-          'Aqua',
-          'Aquamarine',
-          'Chartreuse',
-          'CornflowerBlue',
-          'Cyan',
-          'DarkGoldenRod',
-          'DarkOrange',
-          'DeepPink',
-          'Fuchsia',
-          'Gold',
-          'GoldenRod',
-          'GreenYellow',
-          'LimeGreen',
-          'Wheat',
-          'Violet',
-          'Yellow',
-          'YellowGreen'
-        ],
-        selectedNickColor: null
-      }
-    },
     props: {
       emoji: null,
       slackmoji: null,
       nick: String,
+      nickColor: String, // chosen by the server
       message: String,
       timestamp: Number
-    },
-    created() {
-      // Select the nick color by:
-      // - deterministically hash the nick
-      // - select the nth color where n = hash % nickColors.length
-      function hashCode(nick) {
-        let i;
-        let hash = 0;
-        for (i = 0; i < nick.length; i++) {
-          hash = ((hash << 5) - hash) + nick.charCodeAt(i);
-        }
-        return hash;
-      }
-      let i = this.nick.indexOf("\u2794");
-      this.selectedNickColor = this.nickColors[Math.abs(hashCode(i > 0 ? this.nick.substring(0, i) : this.nick)) % this.nickColors.length];
     },
     computed: {
       time() {
