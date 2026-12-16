@@ -6,7 +6,6 @@ import net.akaritakai.stream.models.quartz.TaskResult;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
-import javax.script.ScriptEngineManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -16,8 +15,7 @@ import static org.junit.Assert.*;
 /** Scripts' CSV.parse and CSV.stringify. */
 @Category(UnitTests.class)
 public class ScriptCsvTest {
-    private static final ScriptManager MANAGER = new ScriptManager(
-            new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+    private static final ScriptManager MANAGER = new ScriptManager(new HashMap<>());
 
     private static TaskResult run(String code) {
         return MANAGER.executeTask(TaskEntry.builder().name("csv-" + UUID.randomUUID()).group("test")

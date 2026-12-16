@@ -1,4 +1,13 @@
 /**
+ * Pauses the script. Interrupting the job, or the Script tab's timeout, wakes it and ends the script.
+ *
+ * @param {number} ms - How long, in milliseconds
+ */
+function sleep(ms) {
+    __tasks.sleep(ms);
+}
+
+/**
  * Blocks execution until the specified "HH:MM:SS" time of day,
  * running a callback function at the start of each loop iteration.
  *
@@ -46,8 +55,7 @@ function waitUntilTimeOfDay(targetTimeStr, onTick, pollIntervalMs) {
         }
 
         var sleepTime = Math.min(remainingMs, pollIntervalMs);
-        // Interrupting the job, or the Script tab's timeout, wakes this.
-        java.lang.Thread.sleep(sleepTime);
+        sleep(sleepTime);
     }
 }
 
@@ -78,8 +86,7 @@ function awaitSync(promise) {
         }
     );
 
-    // Drain Rhino's microtask queue directly from JS
-    Packages.org.mozilla.javascript.Context.getCurrentContext().processMicrotasks();
+    __tasks.processMicrotasks();
 
     if (!settled) {
         throw new Error("Promise is still pending after draining microtasks.");

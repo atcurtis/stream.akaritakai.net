@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import javax.script.ScriptEngineManager;
 import net.akaritakai.stream.UnitTests;
 import net.akaritakai.stream.models.quartz.TaskEntry;
 import net.akaritakai.stream.models.quartz.TaskResult;
@@ -18,8 +17,7 @@ import org.junit.experimental.categories.Category;
 @Category(UnitTests.class)
 public class ScriptScopeTest {
     private static TaskResult run(String code) {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+        ScriptManager manager = new ScriptManager(new HashMap<>());
         return manager.executeTask(TaskEntry.builder().name("scope-" + UUID.randomUUID()).group("test").code(code)
                 .build(), Map.of("show", "Kuma"));
     }
@@ -79,8 +77,7 @@ public class ScriptScopeTest {
 
     @Test
     public void aScriptsVariablesDoNotReachTheNextOne() {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+        ScriptManager manager = new ScriptManager(new HashMap<>());
         TaskEntry.TaskEntryBuilder task = TaskEntry.builder().name("scope-twice").group("test");
         assertTrue(manager.executeTask(task.code("const X = 1; let y = 2; X").build(), Map.of()).isSuccess());
 

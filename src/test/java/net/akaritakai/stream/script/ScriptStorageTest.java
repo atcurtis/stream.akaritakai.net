@@ -11,7 +11,6 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.slf4j.LoggerFactory;
 
-import javax.script.ScriptEngineManager;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +31,7 @@ public class ScriptStorageTest {
 
     /** Runs code with state standing in for the state store. */
     private static Run run(Map<String, Object> state, String code) {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"), state);
+        ScriptManager manager = new ScriptManager(state);
         String name = "storage-" + UUID.randomUUID();
         Logger logger = (Logger) LoggerFactory.getLogger("net.akaritakai.stream.script.test." + name);
         logger.setLevel(Level.TRACE);

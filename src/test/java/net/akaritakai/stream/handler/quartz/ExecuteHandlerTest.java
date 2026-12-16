@@ -16,7 +16,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import javax.script.ScriptEngineManager;
 import net.akaritakai.stream.UnitTests;
 import net.akaritakai.stream.script.ScriptManager;
 import org.junit.After;
@@ -38,8 +37,7 @@ public class ExecuteHandlerTest {
         vertx = Vertx.vertx();
         Router router = Router.router(vertx);
         router.post().handler(BodyHandler.create(false));
-        router.post("/execute").handler(new ExecuteHandler(vertx, request -> true, new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"))));
+        router.post("/execute").handler(new ExecuteHandler(vertx, request -> true, new ScriptManager()));
         // As the dashboard's other requests do their work.
         router.get("/other").handler(event -> vertx.executeBlocking(() -> "done")
                 .onSuccess(event.response()::end));
@@ -80,7 +78,7 @@ public class ExecuteHandlerTest {
 
     @Test
     public void aRunningScriptDoesNotHoldUpOtherRequests() throws Exception {
-        CompletableFuture<HttpResponse<String>> script = execute("java.lang.Thread.sleep(4000)", null);
+        CompletableFuture<HttpResponse<String>> script = execute("sleep(4000)", null);
         Thread.sleep(1000); // let it start
 
         HttpResponse<String> other = client.sendAsync(request("/other").build(), HttpResponse.BodyHandlers.ofString())
@@ -100,15 +98,24 @@ public class ExecuteHandlerTest {
 
     @Test
     public void aScriptWithATimeoutGivesTheSameNumbersAsOneWithout() throws Exception {
-        String code = "String(java.util.List.of(1, 2.5))";
+        assertEquals("2", result("4 / 2", null).get("output").asText());
+        assertEquals("2", result("4 / 2", 10_000L).get("output").asText());
+    }
 
-        assertEquals("[1, 2.5]", result(code, null).get("output").asText());
-        assertEquals("[1, 2.5]", result(code, 10_000L).get("output").asText());
+    @Test
+    public void aScriptWithATimeoutCannotUseJavaClassesEither() throws Exception {
+        for (Long timeoutMs : new Long[]{null, 10_000L}) {
+            JsonNode result = result("ChatMessageType.TEXT.getClass()", timeoutMs);
+
+            assertFalse(result.get("success").asBoolean());
+            assertTrue(result.toString(), result.get("exception").get("message").asText()
+                    .startsWith("Java class \"java.lang.Class\" is not available to scripts."));
+        }
     }
 
     @Test
     public void aSleepingScriptTimesOut() throws Exception {
-        assertTimesOut("java.lang.Thread.sleep(600000)");
+        assertTimesOut("sleep(600000)");
     }
 
     @Test
@@ -118,7 +125,7 @@ public class ExecuteHandlerTest {
 
     @Test
     public void aScriptCannotCatchItsTimeout() throws Exception {
-        assertTimesOut("while (true) { try { java.lang.Thread.sleep(5) } catch (e) {} }");
+        assertTimesOut("while (true) { try { sleep(5) } catch (e) {} }");
     }
 
     @Test

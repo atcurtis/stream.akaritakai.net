@@ -6,7 +6,6 @@ import net.akaritakai.stream.models.quartz.TaskResult;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
-import javax.script.ScriptEngineManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -17,8 +16,7 @@ import static org.junit.Assert.assertTrue;
 /** The stringutils.js helpers every script gets. */
 @Category(UnitTests.class)
 public class ScriptStringUtilsTest {
-    private static final ScriptManager MANAGER = new ScriptManager(
-            new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+    private static final ScriptManager MANAGER = new ScriptManager(new HashMap<>());
 
     private static String output(String code) {
         return output(code, Map.of());

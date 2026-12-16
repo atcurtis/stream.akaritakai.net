@@ -31,8 +31,8 @@ import java.util.regex.Pattern;
 /**
  * Makes scripts' HTTP requests, bound as {@code fetch} until fetch.js replaces it with the standard
  * {@code fetch()} API. Only sites on the {@code scriptFetch.allowlist} are fetched; others, including
- * redirects to them, get a 401 response without a request being sent. This guards against mistakes, not
- * hostile scripts: scripts can still reach Java directly, so they must be trusted.
+ * redirects to them, get a 401 response without a request being sent. Scripts have no
+ * other way to make requests: {@link ScriptSandbox} keeps them from using Java's own.
  */
 public final class ScriptFetch {
     /** Headers scripts may not set: the client sets them, or they would carry cookies. */

@@ -7,7 +7,6 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
-import javax.script.ScriptEngine;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
@@ -23,7 +22,7 @@ public class ScriptStoreTest {
 
     @Test
     public void namesAreScriptNamesNotGroup() throws Exception {
-        ScriptManager sm = new ScriptManager((ScriptEngine) null);
+        ScriptManager sm = new ScriptManager();
         sm.saveTask(TaskEntry.builder().group("g1").name("a").code("1").build());
         sm.saveTask(TaskEntry.builder().group("g1").name("b").code("2").build());
         assertEquals(Set.of("a", "b"), sm.getAllTaskNames("g1"));
@@ -31,7 +30,7 @@ public class ScriptStoreTest {
 
     @Test
     public void deleteRemovesScript() throws Exception {
-        ScriptManager sm = new ScriptManager((ScriptEngine) null);
+        ScriptManager sm = new ScriptManager();
         sm.saveTask(TaskEntry.builder().group("g2").name("x").code("1").build());
         assertTrue(sm.deleteTask("x", "g2"));
         assertThrows(NoSuchElementException.class, () -> sm.loadTask("x", "g2"));

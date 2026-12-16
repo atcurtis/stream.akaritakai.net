@@ -11,7 +11,6 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.slf4j.LoggerFactory;
 
-import javax.script.ScriptEngineManager;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,7 +41,7 @@ public class ScriptConsoleTest {
     }
 
     private static ScriptManager newManager() {
-        return new ScriptManager(new ScriptEngineManager().getEngineByMimeType("application/javascript"));
+        return new ScriptManager();
     }
 
     /** Runs code as a script with its own name, so parallel tests never share a logger. */
@@ -110,11 +109,11 @@ public class ScriptConsoleTest {
 
     @Test
     public void javaObjectsAndErrorsPrintReadably() {
-        Run run = succeeds("console.log(new java.lang.StringBuilder('from java')); "
+        Run run = succeeds("console.log(ChatMessageType.TEXT); "
                 + "var o = {}; o.self = o; console.log(o); "
                 + "console.log(new Error('boom'));");
         List<String> lines = run.lines();
-        assertEquals("INFO from java", lines.get(0));
+        assertEquals("INFO TEXT", lines.get(0));
         assertEquals("INFO [object Object]", lines.get(1));
         assertTrue(lines.get(2), lines.get(2).startsWith("INFO Error: boom"));
     }

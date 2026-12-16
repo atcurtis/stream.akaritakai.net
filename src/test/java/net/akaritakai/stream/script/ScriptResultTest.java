@@ -11,7 +11,6 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.slf4j.LoggerFactory;
 
-import javax.script.ScriptEngineManager;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +29,7 @@ public class ScriptResultTest {
     }
 
     private static Run run(Map<String, Object> state, String code) {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"), state);
+        ScriptManager manager = new ScriptManager(state);
         String name = "result-" + UUID.randomUUID();
         Logger logger = (Logger) LoggerFactory.getLogger("net.akaritakai.stream.script.test." + name);
         logger.setLevel(Level.TRACE);
@@ -101,7 +99,7 @@ public class ScriptResultTest {
 
     @Test
     public void javaObjectsStillUseJackson() {
-        assertEquals("[1,2]", output("java.util.List.of(1, 2)"));
+        assertEquals("{\"name\":\"n\",\"group\":\"g\"}", output("KeyEntry.builder().name('n').group('g').build()"));
     }
 
     @Test
@@ -121,8 +119,7 @@ public class ScriptResultTest {
 
     /** A run that is expected to fail: its result. */
     private static TaskResult failedRun(String code) {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+        ScriptManager manager = new ScriptManager(new HashMap<>());
         TaskResult result = manager.executeTask(
                 TaskEntry.builder().name("result-" + UUID.randomUUID()).group("test").code(code).build(), Map.of());
         assertFalse("script succeeded with output " + result.getOutput(), result.isSuccess());

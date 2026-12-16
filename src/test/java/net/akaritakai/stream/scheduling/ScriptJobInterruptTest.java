@@ -15,7 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import javax.management.StandardMBean;
-import javax.script.ScriptEngineManager;
 import net.akaritakai.stream.UnitTests;
 import net.akaritakai.stream.models.quartz.TaskEntry;
 import net.akaritakai.stream.scheduling.jobs.ScriptJob;
@@ -45,8 +44,7 @@ public class ScriptJobInterruptTest {
     @BeforeClass
     @SuppressWarnings("unchecked")
     public static void registerScripts() throws Exception {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"));
+        ScriptManager manager = new ScriptManager();
         ScriptManagerMBean saved = (ScriptManagerMBean) Proxy.newProxyInstance(
                 ScriptJobInterruptTest.class.getClassLoader(), new Class<?>[]{ScriptManagerMBean.class},
                 (proxy, method, args) -> {
@@ -161,7 +159,7 @@ public class ScriptJobInterruptTest {
     @Test
     public void aWaitingScriptCanTidyUpInFinally() throws Exception {
         try (Running job = new Running("tidy",
-                "try { job.put('started', 'yes'); java.lang.Thread.sleep(60000); }"
+                "try { job.put('started', 'yes'); sleep(60000); }"
                         + " finally { job.put('tidied', 'yes'); }")) {
             job.interruptOnceStarted();
             job.awaitFailure();
@@ -173,7 +171,7 @@ public class ScriptJobInterruptTest {
     @Test
     public void anInterruptedJobIsNotRetriedButCanRunAgain() throws Exception {
         try (Running job = new Running("again",
-                "if (job.get('quick') == null) { job.put('started', 'yes'); java.lang.Thread.sleep(60000); }")) {
+                "if (job.get('quick') == null) { job.put('started', 'yes'); sleep(60000); }")) {
             job.interruptOnceStarted();
             job.awaitFailure();
             Thread.sleep(2000); // long enough for a retry, at the 500 ms delay

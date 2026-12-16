@@ -12,7 +12,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import javax.script.ScriptEngineManager;
 import net.akaritakai.stream.UnitTests;
 import net.akaritakai.stream.models.quartz.TaskEntry;
 import net.akaritakai.stream.models.quartz.TaskResult;
@@ -23,8 +22,7 @@ import org.junit.experimental.categories.Category;
 /** The taskutils.js helpers every script gets. */
 @Category(UnitTests.class)
 public class ScriptTaskUtilsTest {
-    private static final ScriptManager MANAGER = new ScriptManager(
-            new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+    private static final ScriptManager MANAGER = new ScriptManager(new HashMap<>());
     private static final DateTimeFormatter HH_MM_SS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private static JsonNode run(String code) throws Exception {

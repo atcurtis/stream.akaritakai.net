@@ -31,7 +31,7 @@ public final class StoppableRun extends ScriptContextFactory {
                 thread.interrupt();
             }
         }
-        // The script engine uses the context its thread is already in, rather than making its own.
+        // The script manager uses the context its thread is already in, rather than making its own.
         try (Context ignored = enterContext()) {
             return script.get();
         } finally {

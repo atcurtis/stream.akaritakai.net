@@ -1,7 +1,7 @@
 // Runs before each script: replaces the Java ScriptFetch bound as `fetch` with the standard fetch() API.
 // Written in ES5 for Rhino. The request is made synchronously, so the returned Promise is already settled;
 // its callbacks run once the script's last line has run. Only sites on the server's scriptFetch.allowlist
-// are fetched; others get a 401 response. Scripts must be trusted: they can still reach Java directly.
+// are fetched; others get a 401 response. Scripts can't reach Java's own HTTP client (ScriptSandbox).
 fetch = (function (client) {
   'use strict';
 

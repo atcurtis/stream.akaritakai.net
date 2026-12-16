@@ -9,7 +9,6 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
 import javax.management.MBeanServer;
-import javax.script.ScriptEngineManager;
 import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -39,8 +38,7 @@ public class ScriptDiscordTest {
         mBeans.registerMBean(new DiscordManager("http://localhost:" + server.getAddress().getPort()
                 + "/api/webhooks/7/token"), discordManagerName);
         try {
-            ScriptManager manager = new ScriptManager(
-                    new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>());
+            ScriptManager manager = new ScriptManager(new HashMap<>());
             TaskResult result = manager.executeTask(TaskEntry.builder().name("discord").group("test")
                     .code("discord.isConfigured() + ' ' + discord.post('Now Playing: test')").build(), Map.of());
             assertTrue("script failed: " + result.getException(), result.isSuccess());

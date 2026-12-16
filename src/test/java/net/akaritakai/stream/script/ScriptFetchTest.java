@@ -16,7 +16,6 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.slf4j.LoggerFactory;
 
-import javax.script.ScriptEngineManager;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -124,8 +123,7 @@ public class ScriptFetchTest {
 
     /** Runs code; its log lines are "LEVEL message", in order. */
     private Run run(ScriptFetchConfig config, String code) {
-        ScriptManager manager = new ScriptManager(
-                new ScriptEngineManager().getEngineByMimeType("application/javascript"), new HashMap<>(), config);
+        ScriptManager manager = new ScriptManager(new HashMap<>(), config);
         String name = "fetch-" + UUID.randomUUID();
         Logger logger = (Logger) LoggerFactory.getLogger("net.akaritakai.stream.script.test." + name);
         logger.setLevel(Level.TRACE);
