@@ -38,3 +38,14 @@ export function shouldReload({buffered, failed, loadingMs}) {
 export function expectedPosition(stream, now) {
   return (Math.max(now - stream.startTime, 0) + (stream.seekTime || 0)) / 1000;
 }
+
+/**
+ * How far ahead of where it should be a viewer's playback is, in seconds; negative if it is behind. Null if there is
+ * nothing to compare: the viewer has no position, or the stream is live or isn't running.
+ */
+export function playbackOffset(stream, position, at) {
+  if (position == null || at == null || stream.live || !isRunning(stream, at)) {
+    return null;
+  }
+  return position - expectedPosition(stream, at);
+}

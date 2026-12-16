@@ -83,6 +83,7 @@
       sendTelemetry(socket) {
         const root = document.getElementById("root");
         const stream = document.getElementById("stream");
+        this.$root.$emit('telemetry'); // the player updates its position, so that it matches the timestamp
         try {
           socket.send(JSON.stringify({
             id: this.$store.state.telemetry.telemetryId,
@@ -105,7 +106,6 @@
             videoQuality: this.$store.state.stream.quality,
             clientBandwidth: this.$store.state.stream.bandwidth,
             videoPosition: this.$store.state.stream.position,
-            currentTime: this.$store.state.stream.now,
             muted: this.$store.state.stream.muted
           }));
           setTimeout(() => { this.sendTelemetry(socket)}, telemetryTimeout);
