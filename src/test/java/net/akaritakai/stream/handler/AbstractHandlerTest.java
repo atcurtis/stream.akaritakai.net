@@ -3,6 +3,7 @@ package net.akaritakai.stream.handler;
 import static org.junit.Assert.assertEquals;
 
 import io.vertx.core.Vertx;
+import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpMethod;
@@ -44,10 +45,13 @@ public class AbstractHandlerTest {
 
     private Vertx vertx;
     private HttpServer server;
+    /** Kept here because Vert.x closes a client once it is garbage collected, even during a request. */
+    private HttpClient client;
 
     @Before
     public void setUp() throws Exception {
         vertx = Vertx.vertx();
+        client = vertx.createHttpClient();
         Router router = Router.router(vertx);
         router.post("/reply").handler(BodyHandler.create()).handler(new ReplyHandler());
         server = vertx.createHttpServer().requestHandler(router).listen(0)
@@ -62,7 +66,7 @@ public class AbstractHandlerTest {
     @Test
     public void aReplyWithTextOutsideAsciiArrivesWhole() throws Exception {
         HttpClientResponse[] response = new HttpClientResponse[1];
-        String body = vertx.createHttpClient()
+        String body = client
                 .request(HttpMethod.POST, server.actualPort(), "localhost", "/reply")
                 .compose(request -> request.send("{}"))
                 .compose(r -> {
