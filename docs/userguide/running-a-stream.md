@@ -18,8 +18,8 @@ again.
      so a delay of 30 or more helps everyone start smoothly.
 4. Press **Start Stream**.
 
-> **Start At doesn't work in this version.** If you fill it in, pressing Start Stream does nothing. Use Delay, or
-> [schedule the film](scheduling.md) for an exact time.
+> **Start At doesn't work in this version.** If you fill it in, Start Stream gets stuck on
+> "Starting..."; reload the page to recover. Use Delay, or [schedule the film](scheduling.md) for an exact time.
 
 While a film plays, **Pause Stream** stops it for everyone. **Resume Stream** continues from the same point, or from
 another **Seek Time**, and can have a Delay too. To skip within a film, pause it and resume with the seek time you want.
