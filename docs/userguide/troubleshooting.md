@@ -6,11 +6,11 @@ Start with the server log: on the dashboard's **Server Log** tab, or in the term
 
 | Problem | Check |
 |---|---|
-| It stops at once with `NullPointerException` | `mediaRootDir` is missing from the configuration. |
+| It stops at once, saying `mediaRootDir is missing` | Set it to the folder that holds your films. |
 | `listen failed` in the log | Another program uses the port. Change `port`, or `sslPort` for HTTPS; `-1` turns HTTPS off. |
 | It stops with an error about `sslCertFile` or `sslKeyFile` | Set both, or neither. The error says which file is missing, can't be read, or doesn't match the other. |
 | It stops with `Missing -----BEGIN PRIVATE KEY-----` | The key in `sslKeyFile` is protected by a password, or isn't a PEM private key. |
-| Every page is "not found" | `webRootDir` must be `/webroot`. |
+| Every page is "not found" | Remove `webRootDir` from the configuration, unless a [CDN](installing.md#web-pages-from-a-cdn) serves the pages. |
 | The page is completely empty | The address needs `/index.html` at the end. |
 | The browser warns about the certificate | The server made its own. [Give it a proper one](installing.md#https), or use a reverse proxy. |
 | My jobs, variables and scripts are gone | The server was started from another folder. They are in `data.db` in the folder it was started from before. |
