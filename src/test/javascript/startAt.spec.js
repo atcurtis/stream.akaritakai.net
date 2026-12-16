@@ -14,7 +14,6 @@ test('readsATimeLaterToday', () => {
 test('aTimeThatHasPassedMeansTomorrow', () => {
   assert.equal(at('15:30'), '2027-02-01 15:30:00');
   assert.equal(at('03:45'), '2027-02-01 03:45:00');
-  assert.equal(at('3:45'), '2027-02-01 03:45:00');
   assert.equal(at('00:00'), '2027-02-01 00:00:00');
 });
 
@@ -25,7 +24,7 @@ test('anEmptyBoxMeansNoStartTime', () => {
 });
 
 test('saysWhenItCantReadTheTime', () => {
-  for (const text of ['tomorrow', '3:45 pm', '3:45pm', '3:45 am', '25:00', '15:60', '1545', '15']) {
-    assert.throws(() => parseStartAt(text, NOW), {message: `Start At can't be "${text}". Type a 24-hour time such as 15:45.`});
+  for (const text of ['tomorrow', '9:00', '3:45 pm', '3:45pm', '3:45 am', '25:00', '15:60', '1545', '15']) {
+    assert.throws(() => parseStartAt(text, NOW), {message: `Start At can't be "${text}". Type a 24-hour time such as 09:00 or 21:00.`});
   }
 });

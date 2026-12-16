@@ -16,8 +16,8 @@ again.
    - **Seek Time**: where in the film to begin, as seconds, `mm:ss` or `hh:mm:ss`.
    - **Delay**: how many seconds to wait. Viewers see a countdown, and their browsers load the beginning meanwhile,
      so a delay of 30 or more helps everyone start smoothly.
-   - **Start At**: the time of day to start, in your own time zone, as a 24-hour time such as `15:45`. A time that has
-     passed today means tomorrow.
+   - **Start At**: the time of day to start, in your own time zone, as a 24-hour time such as `09:00` or `21:00`. A
+     time that has passed today means tomorrow.
 4. Press **Start Stream**.
 
 While a film plays, **Pause Stream** stops it for everyone. **Resume Stream** continues from the same point, or from
