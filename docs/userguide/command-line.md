@@ -14,7 +14,8 @@ bin/xtreme --port 8080 --apiKey choose-a-long-random-key chat enable
 ```
 
 Other users of the computer may be able to see a key given this way, so prefer the file. `--host` controls a server on
-another computer; the key is then sent unencrypted, so use it only on a network you trust.
+another computer; the key is then sent unencrypted, so use it only on a network you trust. It is safer to
+[run commands on the server's own machine](installing.md#https-for-others-http-for-yourself).
 
 Options before the command, such as `-f`, `--port`, `--apiKey` and `--host`, must stay before it.
 
@@ -80,7 +81,7 @@ The exit status is 0 when the command worked. When it didn't, a long error appea
 | `Connection refused` | No server is running on that port |
 | `response code: 401` | The API key is wrong |
 | `response code: 409` | It doesn't fit what is going on, such as starting a film while one plays, or turning on chat that is on |
-| `unable to find valid certification path` | With `--sslApi true`: Java doesn't trust the server's [certificate](installing.md#https) |
+| `unable to find valid certification path` | With `--sslApi true`: Java doesn't trust the server's [certificate](installing.md#https). With the one the server makes for itself, [use HTTP on the same machine](installing.md#https-for-others-http-for-yourself) instead. |
 | `FileNotFoundException` | No such film, or its `metadata.json` can't be read |
 
 The `chat setemoji` command is listed in the program's help but doesn't work in this version. Use the dashboard's

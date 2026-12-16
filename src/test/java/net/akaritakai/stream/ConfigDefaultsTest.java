@@ -64,6 +64,21 @@ public class ConfigDefaultsTest {
     }
 
     @Test
+    public void bothServersListenOnEveryAddressByDefault() {
+        ConfigData config = ConfigData.builder().bind(" ").bindSsl("").build();
+        assertEquals("0.0.0.0", Main.bindAddress(config));
+        assertEquals("0.0.0.0", Main.sslBindAddress(config));
+    }
+
+    @Test
+    public void httpsListensWhereHttpDoesUnlessBindSslIsSet() {
+        assertEquals("127.0.0.1", Main.sslBindAddress(ConfigData.builder().bind("127.0.0.1").build()));
+        ConfigData config = ConfigData.builder().bind("127.0.0.1").bindSsl("192.0.2.1").build();
+        assertEquals("127.0.0.1", Main.bindAddress(config));
+        assertEquals("192.0.2.1", Main.sslBindAddress(config));
+    }
+
+    @Test
     public void theWebPagesAreServedUnlessAnotherFolderIsNamed() {
         assertEquals("/webroot", Main.webRoot(ConfigData.builder().build()));
         // An empty one would serve everything on the class path
