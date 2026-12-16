@@ -17,7 +17,6 @@ import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.ProxyOptions;
 import io.vertx.core.net.ProxyType;
-import io.vertx.core.net.SelfSignedCertificate;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.micrometer.MicrometerMetricsFactory;
 import io.vertx.micrometer.MicrometerMetricsOptions;
@@ -43,6 +42,7 @@ import net.akaritakai.stream.handler.telemetry.TelemetrySendHandler;
 import net.akaritakai.stream.log.DashboardLogAppender;
 import net.akaritakai.stream.log.LevelColourConverter;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
+import net.akaritakai.stream.net.SelfSignedCertificates;
 import net.akaritakai.stream.scheduling.ScheduleManager;
 import net.akaritakai.stream.scheduling.StateStore;
 import net.akaritakai.stream.discord.DiscordManager;
@@ -368,10 +368,6 @@ public class Main {
 
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
-        Optional<SelfSignedCertificate> ssc = opt.isSslEnabled()
-                ? Optional.of(SelfSignedCertificate.create()) : Optional.empty();
-        ssc.ifPresent(s -> shutdownActions.add(s::delete));
-
         ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
         mBeanServer.registerMBean(scriptManager, scriptManagerName);
 
@@ -551,11 +547,10 @@ public class Main {
         HttpServerOptions httpServerOptions = new HttpServerOptions();
         HttpServerOptions httpsServerOptions = new HttpServerOptions();
 
-        ssc.ifPresent(selfSignedCertificate -> {
+        if (opt.isSslEnabled()) {
             httpsServerOptions.setSsl(true);
-            httpsServerOptions.setKeyCertOptions(selfSignedCertificate.keyCertOptions());
-            httpsServerOptions.setTrustOptions(selfSignedCertificate.trustOptions());
-        });
+            httpsServerOptions.setKeyCertOptions(SelfSignedCertificates.generate("localhost"));
+        }
 
         String bind = Optional.ofNullable(config.getBind())
                 .filter(value -> !value.isBlank())
