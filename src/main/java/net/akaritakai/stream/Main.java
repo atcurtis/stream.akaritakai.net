@@ -42,7 +42,7 @@ import net.akaritakai.stream.handler.telemetry.TelemetrySendHandler;
 import net.akaritakai.stream.log.DashboardLogAppender;
 import net.akaritakai.stream.log.LevelColourConverter;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
-import net.akaritakai.stream.net.SelfSignedCertificates;
+import net.akaritakai.stream.net.HttpsCertificate;
 import net.akaritakai.stream.scheduling.ScheduleManager;
 import net.akaritakai.stream.scheduling.StateStore;
 import net.akaritakai.stream.discord.DiscordManager;
@@ -553,8 +553,7 @@ public class Main {
 
         if (opt.isSslEnabled()) {
             httpsServerOptions.setSsl(true);
-            httpsServerOptions.setKeyCertOptions(SelfSignedCertificates.generate(
-                    SelfSignedCertificates.hostnameFor(bind)));
+            httpsServerOptions.setKeyCertOptions(HttpsCertificate.of(config, bind));
         }
 
         startTimer.touch("createHttpServer");
