@@ -133,6 +133,14 @@ public class ChatClientHandler implements Handler<RoutingContext> {
               info.admin = _checkAuth.isAuthorizedRequest(chatJoinRequest);
             }
             String nickname = chatJoinRequest.getNickname();
+            if (nickname != null && !nickname.isBlank()) {
+              try {
+                validateNickname(nickname);
+              } catch (IllegalArgumentException e) {
+                LOG.warn("Ignored the nick in a join request: {}", e.getMessage());
+                nickname = null;
+              }
+            }
             boolean nickInUse = nickname != null && !nickname.isBlank() && !_nicks.claim(info.owner, nickname);
             info.nickname = nickInUse ? null : nickname;
             info.source = Util.getIpAddressFromRequest(event.request());
@@ -213,15 +221,19 @@ public class ChatClientHandler implements Handler<RoutingContext> {
 
   public void validateChatSendRequest(ChatSendRequest request) {
     Validate.notNull(request.getMessageType(), "messageType cannot be null");
-    Validate.notNull(request.getNickname(), "nickname cannot be null");
-    Validate.notEmpty(request.getNickname(), "nickname cannot be empty");
-    Validate.isTrue(request.getNickname().length() <= 25, "nickname cannot be more than 25 characters");
-    Validate.isTrue(!request.getNickname().startsWith("_"), "nickname cannot start with an underscore");
-    Validate.isTrue(request.getNickname().matches("^[A-Za-z0-9_]*$"), "nickname must use the character set: [A-Za-z0-9_]");
+    validateNickname(request.getNickname());
     Validate.notNull(request.getMessage(), "message cannot be null");
     Validate.notEmpty(request.getMessage(), "message cannot be empty");
     Validate.isTrue(request.getMessage().length() <= MAX_MESSAGE_LENGTH,
             "message must not be more than " + MAX_MESSAGE_LENGTH + " characters");
+  }
+
+  private static void validateNickname(String nickname) {
+    Validate.notNull(nickname, "nickname cannot be null");
+    Validate.notEmpty(nickname, "nickname cannot be empty");
+    Validate.isTrue(nickname.length() <= 25, "nickname cannot be more than 25 characters");
+    Validate.isTrue(!nickname.startsWith("_"), "nickname cannot start with an underscore");
+    Validate.isTrue(nickname.matches("^[A-Za-z0-9_]*$"), "nickname must use the character set: [A-Za-z0-9_]");
   }
 
   public void onStatus(ChatStatusResponse status) {

@@ -2,6 +2,7 @@ package net.akaritakai.stream.handler.chat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.management.ManagementFactory;
@@ -140,6 +141,18 @@ public class ChatPrivacyTest {
     alice.say("Alice", "/msg Bob secret");
     assertTrue(alice.next("message").contains("Nobody is using the nick Bob"));
     assertEquals(List.of(), messages(new Tab().join("Bob")));
+  }
+
+  @Test
+  public void joiningWithANickThatIsNotAllowedGivesNoNick() throws Exception {
+    Tab alice = new Tab();
+    alice.join("Alice");
+    for (String nick : List.of(":emote:", "_Bob", "a nick", "x".repeat(26))) {
+      new Tab().join(nick);
+      assertNull(nick, manager.nicks().holder(nick));
+    }
+    alice.say("Alice", "/msg :emote: secret");
+    assertTrue(alice.next("message").contains("Nobody is using the nick emote"));
   }
 
   @Test

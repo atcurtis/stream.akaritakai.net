@@ -103,6 +103,12 @@ public class MsgTest {
     }
 
     @Test
+    public void anEmoteTypedAsANickIsNotShownInTheReply() throws Exception {
+        run(":emote: hello there");
+        assertEquals("Nobody is using the nick emote", sent.get(0).getMessage());
+    }
+
+    @Test
     public void aMessageFromTheApiOrAJobGoesToTheRecipientOnly() throws Exception {
         uuid = null;
         clientId = null;
