@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DateTime} from 'luxon';
+import {parseStartAt} from '../../main/javascript/dashboard/startAt.js';
+
+const NOW = DateTime.local(2027, 1, 31, 15, 30, 20);
+const at = text => DateTime.fromMillis(parseStartAt(text, NOW)).toFormat('yyyy-MM-dd HH:mm:ss');
+
+test('readsATimeLaterToday', () => {
+  assert.equal(at('15:45'), '2027-01-31 15:45:00');
+  assert.equal(at(' 15:45 '), '2027-01-31 15:45:00');
+});
+
+test('aTimeThatHasPassedMeansTomorrow', () => {
+  assert.equal(at('15:30'), '2027-02-01 15:30:00');
+  assert.equal(at('03:45'), '2027-02-01 03:45:00');
+  assert.equal(at('00:00'), '2027-02-01 00:00:00');
+});
+
+test('anEmptyBoxMeansNoStartTime', () => {
+  for (const text of [null, undefined, '', '  ']) {
+    assert.equal(parseStartAt(text, NOW), null);
+  }
+});
+
+test('saysWhenItCantReadTheTime', () => {
+  for (const text of ['tomorrow', '9:00', '3:45 pm', '3:45pm', '3:45 am', '25:00', '15:60', '1545', '15']) {
+    assert.throws(() => parseStartAt(text, NOW), {message: `Start At can't be "${text}". Type a 24-hour time such as 09:00 or 21:00.`});
+  }
+});
