@@ -64,6 +64,21 @@ public class ConfigDefaultsTest {
     }
 
     @Test
+    public void bothServersListenOnEveryAddressByDefault() {
+        ConfigData config = ConfigData.builder().bind(" ").bindSsl("").build();
+        assertEquals("0.0.0.0", Main.bindAddress(config));
+        assertEquals("0.0.0.0", Main.sslBindAddress(config));
+    }
+
+    @Test
+    public void httpsListensWhereHttpDoesUnlessBindSslIsSet() {
+        assertEquals("127.0.0.1", Main.sslBindAddress(ConfigData.builder().bind("127.0.0.1").build()));
+        ConfigData config = ConfigData.builder().bind("127.0.0.1").bindSsl("192.0.2.1").build();
+        assertEquals("127.0.0.1", Main.bindAddress(config));
+        assertEquals("192.0.2.1", Main.sslBindAddress(config));
+    }
+
+    @Test
     public void httpsIsOnByDefault() {
         Options opt = options(ConfigData.builder().port(18080).build());
         Main.applyConfigDefaults(opt);

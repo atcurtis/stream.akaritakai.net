@@ -288,6 +288,20 @@ public class Main {
         }
     }
 
+    /** The address the http server listens on. */
+    static String bindAddress(ConfigData config) {
+        return Optional.ofNullable(config.getBind())
+                .filter(value -> !value.isBlank())
+                .orElse("0.0.0.0");
+    }
+
+    /** The address the https server listens on: the http server's, unless bindSsl is set. */
+    static String sslBindAddress(ConfigData config) {
+        return Optional.ofNullable(config.getBindSsl())
+                .filter(value -> !value.isBlank())
+                .orElseGet(() -> bindAddress(config));
+    }
+
     public static void main(String[] args) throws Exception {
         TouchTimer startTimer = new TouchTimer();
         Main main = new Main();
@@ -547,13 +561,12 @@ public class Main {
         HttpServerOptions httpServerOptions = new HttpServerOptions();
         HttpServerOptions httpsServerOptions = new HttpServerOptions();
 
-        String bind = Optional.ofNullable(config.getBind())
-                .filter(value -> !value.isBlank())
-                .orElse("0.0.0.0");
+        String bind = bindAddress(config);
+        String sslBind = sslBindAddress(config);
 
         if (opt.isSslEnabled()) {
             httpsServerOptions.setSsl(true);
-            httpsServerOptions.setKeyCertOptions(HttpsCertificate.of(config, bind));
+            httpsServerOptions.setKeyCertOptions(HttpsCertificate.of(config, sslBind));
         }
 
         startTimer.touch("createHttpServer");
@@ -583,7 +596,7 @@ public class Main {
             startTimer.touch("createHttpsServer");
             HttpServer httpsServer = vertx.createHttpServer(httpsServerOptions)
                     .requestHandler(router.sslRouter);
-            httpsServer.listen(opt.sslPort, bind).onComplete(event -> {
+            httpsServer.listen(opt.sslPort, sslBind).onComplete(event -> {
                         if (event.succeeded()) {
                             startTimer.touch("https:listen done, port {}", event.result().actualPort());
                             LOG.info("Started the https server on port {}", event.result().actualPort());
