@@ -51,7 +51,7 @@ Type these as a message. Only you see the reply, except where noted.
 | `/help` | Lists some of the commands |
 | `/me checks the ticket` | Shows everyone your text as a thought bubble |
 | `/msg Robin see you there` | Sends a message that only Robin and you see |
-| `/online` | Says roughly how many people are watching; it can include some who have left |
+| `/online` | Says how many people have the page open. Someone who leaves is still counted for about a minute, sometimes longer. |
 | `/ping` | Replies "pong!", to check that chat works |
 | `/ip` | Shows the address the server sees you at |
 | `/version` | Shows the server's version |

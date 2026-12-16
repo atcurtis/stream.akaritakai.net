@@ -100,6 +100,13 @@ allow all of its subdomains, though not the domain itself.
 
 `livePlaylistUrl` and `discordToken` are accepted too, but nothing uses them.
 
+## Page titles
+
+Browser tabs show "Vite App" for both the viewer page and the dashboard. To use your own titles, change the `<title>`
+line in `index.html` and `dashboard.html` in the source code, then
+[build the server](../../README.md#build-instructions). If you'd like better titles as standard, add a
+thumbs-up to [the issue](https://github.com/atcurtis/stream.akaritakai.net/issues/363).
+
 ## HTTPS
 
 Unless `sslPort` is `-1`, the server also listens for HTTPS. If you don't give it a certificate, it makes a new one
