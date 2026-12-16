@@ -71,7 +71,7 @@ Include `index.html` in the address you give people: the bare address shows an e
 | Setting | Meaning |
 |---|---|
 | `emojisFile` | A JSON file of extra emoji, loaded each time the server starts. Names have no colons here: `{"popcorn": "https://example.com/popcorn.png"}` |
-| `fortuneFiles` | A list of text files for the `/fortune` command. Put a line with only `%` between one saying and the next, and give it plenty: with only a few, the command sometimes fails. |
+| `fortuneFiles` | A list of text files for the `/fortune` command. Put a line with only `%` between one saying and the next. Longer sayings come up more often. |
 
 You can also manage emoji on the [dashboard](running-a-stream.md#emojis).
 
