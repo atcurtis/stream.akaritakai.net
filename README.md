@@ -1,6 +1,8 @@
 Foo Bar
 =======
 
+See the [user's guide](docs/userguide/README.md) for how to watch, host, schedule and script streams.
+
 
 Build Instructions
 ------------------
