@@ -4,11 +4,7 @@ import io.vertx.core.json.JsonObject;
 import net.akaritakai.stream.config.Options;
 import net.akaritakai.stream.config.ShutdownAction;
 import net.akaritakai.stream.debug.TouchTimer;
-import org.apache.commons.io.IOUtils;
 
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.nio.charset.StandardCharsets;
 import java.util.Stack;
 import java.util.concurrent.CompletableFuture;
 
@@ -30,21 +26,11 @@ public class Chat extends AbstractCommand{
     }
 
     private String writeOrCmd(String path, String nick, String text) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) uri(path, null).toURL().openConnection();
-        connection.setDoOutput(true);
-        connection.setDoInput(true);
-        connection.setRequestMethod("POST");
-        connection.setRequestProperty("content-type", "application/json");
-        try (OutputStream os = connection.getOutputStream()) {
-            IOUtils.write(JsonObject.of(
-                    "key", opt.apiKey,
-                    "messageType", "TEXT",
-                    "nickname", nick,
-                    "message", text
-            ).toString(), os, StandardCharsets.UTF_8);
-        }
-        return IOUtils.toString(connection.getInputStream(), StandardCharsets.UTF_8);
-
+        return post(path, JsonObject.of(
+                "key", opt.apiKey,
+                "messageType", "TEXT",
+                "nickname", nick,
+                "message", text));
     }
 
     public void write() throws Exception {
@@ -57,4 +43,10 @@ public class Chat extends AbstractCommand{
                 opt.nickname, String.join(" ", opt.text)));
     }
 
+    /** Saves a custom emoji, as the dashboard's Emojis tab does. */
+    public void setemoji() throws Exception {
+        log.info("Setemoji response: {}", post("/chat/emoji", JsonObject.of(
+                "key", opt.apiKey,
+                "emoji", JsonObject.of("name", opt.nickname, "url", opt.emoji))));
+    }
 }

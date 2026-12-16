@@ -46,13 +46,17 @@ public abstract class AbstractCommand {
     }
 
     protected String simple(String path) throws Exception {
+        return post(path, JsonObject.of("key", opt.apiKey));
+    }
+
+    protected String post(String path, JsonObject body) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) uri(path, null).toURL().openConnection();
         connection.setDoOutput(true);
         connection.setDoInput(true);
         connection.setRequestMethod("POST");
         connection.setRequestProperty("content-type", "application/json");
         try (OutputStream os = connection.getOutputStream()) {
-            IOUtils.write(JsonObject.of("key", opt.apiKey ).toString(), os, StandardCharsets.UTF_8);
+            IOUtils.write(body.toString(), os, StandardCharsets.UTF_8);
         }
         return IOUtils.toString(connection.getInputStream(), StandardCharsets.UTF_8);
     }
