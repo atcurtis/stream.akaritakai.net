@@ -50,6 +50,10 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
 
   private final EmojiStore _emojiStore;
 
+  /** How long a nick stays held after its client's last connection closes. */
+  private static final long NICK_GRACE_MS = 60_000;
+  private final NickRegistry _nicks = new NickRegistry(NICK_GRACE_MS, System::currentTimeMillis);
+
   private final AtomicInteger _sequenceNumber = new AtomicInteger();
   private final ConcurrentMap<String, ChatCommand> _commands = new ConcurrentHashMap<>();
 
@@ -57,7 +61,12 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
     _emojiStore = emojiStore;
   }
 
-  public static void register(Vertx vertx, RouterHelper router, CheckAuth checkAuth, ObjectName chatManagerName) {
+  public NickRegistry nicks() {
+    return _nicks;
+  }
+
+  public static void register(Vertx vertx, RouterHelper router, CheckAuth checkAuth, ObjectName chatManagerName,
+                              NickRegistry nicks) {
     router.registerPostApiHandler("/chat/clear", new ChatClearHandler(chatManagerName, checkAuth, vertx));
     router.registerPostApiHandler("/chat/disable", new ChatDisableHandler(chatManagerName, checkAuth, vertx));
     router.registerPostApiHandler("/chat/enable", new ChatEnableHandler(chatManagerName, checkAuth, vertx));
@@ -66,7 +75,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
     router.registerPostApiHandler("/chat/emojis", new ChatListEmojisHandler(chatManagerName, vertx, checkAuth));
     router.registerPostApiHandler("/chat/emoji", new ChatSetEmojiHandler(chatManagerName, vertx, checkAuth));
     router.registerPostApiHandler("/chat/emoji/delete", new ChatDeleteEmojiHandler(chatManagerName, vertx, checkAuth));
-    router.registerGetHandler("/chat", new ChatClientHandler(vertx, chatManagerName));
+    router.registerGetHandler("/chat", new ChatClientHandler(vertx, chatManagerName, nicks, checkAuth));
   }
 
   public void addCustomEmojis(File jsonFile) throws IOException {
@@ -121,9 +130,17 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
       ChatMessage message;
 
       if (command != null) {
-        message = command.execute(request, cmd.length == 2 ? cmd[1] : "", (chatSendRequest, chatTarget) -> {
-          scanForEmoji(history, chatSendRequest);
-          return history.addMessage(chatSendRequest, chatTarget);
+        message = command.execute(request, cmd.length == 2 ? cmd[1] : "", new ChatCommand.Response() {
+          @Override
+          public ChatMessage send(ChatSendRequest chatSendRequest, ChatTarget chatTarget) {
+            scanForEmoji(history, chatSendRequest);
+            return history.addMessage(chatSendRequest, chatTarget);
+          }
+
+          @Override
+          public String holder(String nick) {
+            return _nicks.holder(nick);
+          }
         });
       } else {
         message = history.addMessage(

@@ -12,5 +12,10 @@ public interface ChatCommand {
 
     interface Response {
         ChatMessage send(ChatSendRequest request, ChatTarget target);
+
+        /** The client that holds {@code nick} now, or null if nobody does. */
+        default String holder(String nick) {
+            return null;
+        }
     }
 }

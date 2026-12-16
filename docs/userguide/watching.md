@@ -58,7 +58,11 @@ Type these as a message. Only you see the reply, except where noted.
 | `/version` | Shows the server's version |
 | `/fortune` | Shows everyone a random saying, if the host has set any up |
 
-`/msg` keeps a message out of other viewers' chat, but it isn't secret: it is written to the server's log.
+`/msg` sends to whoever has the nick at that moment, in that tab. They keep the message if they change nick, and
+nobody who takes the nick later can see it. If nobody has the nick, you are told so. It isn't secret from the host,
+though: it is written to the server's log.
+
+Other viewers never see your IP address; only the host does.
 
 ## What the host can see
 

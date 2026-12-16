@@ -1,4 +1,4 @@
-package net.akaritakai.stream.handler.chat;
+package net.akaritakai.stream.chat;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -11,7 +11,7 @@ import java.util.function.LongSupplier;
  * open connection, and for a grace period after its last one closes, so a reload or a dropped
  * connection doesn't lose it. Nicks are compared ignoring case; a client holds one nick at a time.
  */
-final class NickRegistry {
+public final class NickRegistry {
 
   private static final class Client {
     int connections;
@@ -29,11 +29,11 @@ final class NickRegistry {
     this.clock = clock;
   }
 
-  synchronized void connected(String client) {
+  public synchronized void connected(String client) {
     clients.computeIfAbsent(client, k -> new Client()).connections++;
   }
 
-  synchronized void disconnected(String client) {
+  public synchronized void disconnected(String client) {
     Client c = clients.get(client);
     if (c == null) return;
     if (c.connections > 0) c.connections--;
@@ -42,7 +42,7 @@ final class NickRegistry {
   }
 
   /** Gives {@code nick} to {@code client}; false, changing nothing, if another client holds it. */
-  synchronized boolean claim(String client, String nick) {
+  public synchronized boolean claim(String client, String nick) {
     String key = nick.toLowerCase(Locale.ROOT);
     String holder = holders.get(key);
     if (holder != null && !holder.equals(client) && isActive(clients.get(holder))) return false;
@@ -52,6 +52,12 @@ final class NickRegistry {
     c.nick = key;
     holders.put(key, client);
     return true;
+  }
+
+  /** The client that holds {@code nick}, or null if nobody does. Others must never see the result: it is a secret. */
+  public synchronized String holder(String nick) {
+    String holder = holders.get(nick.toLowerCase(Locale.ROOT));
+    return holder != null && isActive(clients.get(holder)) ? holder : null;
   }
 
   private boolean isActive(Client c) {

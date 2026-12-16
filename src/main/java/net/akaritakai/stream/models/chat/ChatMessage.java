@@ -26,6 +26,18 @@ public class ChatMessage {
   @JsonSerialize(converter = UuidToNullConverter.class)
   UUID uuid;
 
+  /** This message as it may be sent out: without who it was for, and with the sender's address only for an admin. */
+  public ChatMessage forDelivery(boolean admin) {
+    return builder()
+        .sequence(sequence)
+        .messageType(messageType)
+        .nickname(nickname)
+        .message(message)
+        .timestamp(timestamp)
+        .source(admin ? source : null)
+        .build();
+  }
+
   @JsonPOJOBuilder(withPrefix = "")
   public static class ChatMessageBuilder implements ChatMessageBuilderMixin {
   }

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import lombok.Value;
 import net.akaritakai.stream.json.InetAddressToStringConverter;
 import net.akaritakai.stream.json.StringToInetAddressConverter;
@@ -26,6 +27,7 @@ public class ChatSendRequest extends ChatRequest {
 
   /** A random id the browser tab keeps, so its reloads and reconnects count as one client. */
   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  @ToString.Exclude
   String clientId;
 
   @JsonSerialize(converter = InetAddressToStringConverter.class)

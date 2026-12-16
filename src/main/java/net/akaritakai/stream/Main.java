@@ -494,7 +494,7 @@ public class Main {
         registerGetHandler("/time", new TimeHandler());
 
         Streamer.register(vertx, router, auth, streamerName);
-        ChatManager.register(vertx, router, auth, chatManagerName);
+        ChatManager.register(vertx, router, auth, chatManagerName, chatManager.nicks());
         ScheduleManager.register(vertx, router, auth);
 
         final int[] httpPort = new int[2];
