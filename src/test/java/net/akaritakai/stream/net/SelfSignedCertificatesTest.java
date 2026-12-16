@@ -81,6 +81,26 @@ public class SelfSignedCertificatesTest {
         }
     }
 
+    @Test
+    public void hostnameIsTheBindAddressWhenThatIsAName() {
+        assertEquals("stream.example.com", SelfSignedCertificates.hostnameFor("stream.example.com", address -> {
+            throw new AssertionError("looked up " + address);
+        }));
+    }
+
+    @Test
+    public void hostnameComesFromAReverseLookupWhenBoundToAnIpAddress() {
+        assertEquals("name-of-192.0.2.7",
+                SelfSignedCertificates.hostnameFor("192.0.2.7", address -> "name-of-" + address.getHostAddress()));
+        assertEquals("v6.example.com", SelfSignedCertificates.hostnameFor("2001:db8::7", address -> "v6.example.com"));
+    }
+
+    @Test
+    public void hostnameIsLocalhostWhenBoundToEveryAddress() {
+        assertEquals("localhost", SelfSignedCertificates.hostnameFor("0.0.0.0", address -> "wrong"));
+        assertEquals("localhost", SelfSignedCertificates.hostnameFor("::", address -> "wrong"));
+    }
+
     private static X509Certificate parse(PemKeyCertOptions options) throws Exception {
         assertEquals("certificates", 1, options.getCertValues().size());
         return (X509Certificate) CertificateFactory.getInstance("X.509")

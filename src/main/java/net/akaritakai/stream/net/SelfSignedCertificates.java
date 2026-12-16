@@ -15,6 +15,7 @@ import org.bouncycastle.util.io.pem.PemWriter;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigInteger;
+import java.net.InetAddress;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -22,6 +23,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.function.Function;
 
 /** Generates the throwaway certificate that the https server uses. */
 public final class SelfSignedCertificates {
@@ -32,6 +34,25 @@ public final class SelfSignedCertificates {
     private static final Instant NO_EXPIRY = Instant.parse("9999-12-31T23:59:59Z");
 
     private SelfSignedCertificates() {
+    }
+
+    /**
+     * Returns the hostname to put in the certificate of a server that listens on {@code bind}: the name itself, or the
+     * result of a reverse lookup if it is an IP address. An address with no name is returned as it is.
+     */
+    public static String hostnameFor(String bind) {
+        return hostnameFor(bind, InetAddress::getCanonicalHostName);
+    }
+
+    static String hostnameFor(String bind, Function<InetAddress, String> reverseLookup) {
+        InetAddress address;
+        try {
+            address = InetAddress.ofLiteral(bind);
+        } catch (IllegalArgumentException e) {
+            return bind; // already a name
+        }
+        // 0.0.0.0 and :: mean every address, so there is no single name to look up.
+        return address.isAnyLocalAddress() ? "localhost" : reverseLookup.apply(address);
     }
 
     /** Returns a new key and certificate for {@code hostname}. Both are kept in memory, never written to disk. */

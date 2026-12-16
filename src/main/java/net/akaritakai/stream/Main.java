@@ -547,14 +547,15 @@ public class Main {
         HttpServerOptions httpServerOptions = new HttpServerOptions();
         HttpServerOptions httpsServerOptions = new HttpServerOptions();
 
-        if (opt.isSslEnabled()) {
-            httpsServerOptions.setSsl(true);
-            httpsServerOptions.setKeyCertOptions(SelfSignedCertificates.generate("localhost"));
-        }
-
         String bind = Optional.ofNullable(config.getBind())
                 .filter(value -> !value.isBlank())
                 .orElse("0.0.0.0");
+
+        if (opt.isSslEnabled()) {
+            httpsServerOptions.setSsl(true);
+            httpsServerOptions.setKeyCertOptions(SelfSignedCertificates.generate(
+                    SelfSignedCertificates.hostnameFor(bind)));
+        }
 
         startTimer.touch("createHttpServer");
         HttpServer httpServer = vertx.createHttpServer(httpServerOptions)
