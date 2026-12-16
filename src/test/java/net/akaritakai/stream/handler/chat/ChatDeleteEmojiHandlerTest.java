@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
+import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServer;
@@ -42,6 +43,8 @@ public class ChatDeleteEmojiHandlerTest {
 
     private Vertx vertx;
     private HttpServer server;
+    /** Kept here because Vert.x closes a client once it is garbage collected, even during a request. */
+    private HttpClient client;
     private ObjectName name;
     private EmojiChat chat;
 
@@ -53,6 +56,7 @@ public class ChatDeleteEmojiHandlerTest {
         ManagementFactory.getPlatformMBeanServer()
                 .registerMBean(new StandardEmitterMBean(chat, ChatManagerMBean.class, chat), name);
         vertx = Vertx.vertx();
+        client = vertx.createHttpClient();
         Router router = Router.router(vertx);
         router.post("/chat/emoji/delete").handler(BodyHandler.create())
                 .handler(new ChatDeleteEmojiHandler(name, vertx, new CheckAuthImpl("secret")));
@@ -71,7 +75,7 @@ public class ChatDeleteEmojiHandlerTest {
 
     private Reply post(String body) throws Exception {
         HttpClientResponse[] response = new HttpClientResponse[1];
-        Buffer buffer = vertx.createHttpClient()
+        Buffer buffer = client
                 .request(HttpMethod.POST, server.actualPort(), "localhost", "/chat/emoji/delete")
                 .compose(request -> request.send(body))
                 .compose(r -> {
