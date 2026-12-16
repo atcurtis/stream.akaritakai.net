@@ -244,6 +244,16 @@
   .form-group {
     text-align: left !important;
     white-space: nowrap;
+
+    // Only a label and its field belong on one line: hints and errors can be long.
+    .form-text,
+    .invalid-feedback {
+      white-space: pre-line;
+    }
+  }
+  // Text from data: long lines wrap, and its linefeeds are line breaks.
+  .keep-lines {
+    white-space: pre-line;
   }
   .form-control {
     display: inline-block;

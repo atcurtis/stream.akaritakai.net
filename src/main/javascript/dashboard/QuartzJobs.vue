@@ -35,7 +35,7 @@
           {{ data.item.error }}, so the job can't run. Upgrade the server, or delete the job and its triggers.
         </p>
         <dl v-else class="row mb-0 small">
-          <dt class="col-sm-2">Description</dt><dd class="col-sm-10">{{ data.item.description || '—' }}</dd>
+          <dt class="col-sm-2">Description</dt><dd class="col-sm-10 keep-lines">{{ data.item.description || '—' }}</dd>
           <dt class="col-sm-2">Job data</dt>
           <dd class="col-sm-10 monospace">{{ JSON.stringify(data.item.jobDataMap || {}) }}</dd>
           <dt class="col-sm-2">Options</dt><dd class="col-sm-10">{{ jobOptions(data.item) }}</dd>
@@ -44,7 +44,7 @@
     </b-table>
 
     <b-modal ref="run" :title="`Run ${runJob ? runJob.id : ''} now`" ok-title="Run" @ok="run">
-      <p class="small text-muted">Optional job data for this run. {{ jobDataHint }}</p>
+      <p class="small text-muted keep-lines">Optional job data for this run. {{ jobDataHint }}</p>
       <div v-for="(row, index) in runData" :key="index" class="d-flex mb-1">
         <b-form-input v-model="row.key" placeholder="key" class="mr-1"/>
         <textarea v-model="row.value" placeholder="value" :rows="valueRows(row.value)" v-fit-content class="form-control mr-1"></textarea>
