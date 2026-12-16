@@ -180,7 +180,7 @@ if (String(job.get('message')) === '!next') {
 The script's own messages run it again, so always check the message first, as this does. Without that it
 would answer itself forever.
 
-Before version 0.11.0, scripts ran on chat events if they had the group `Chat` and the name `Message`, `enableChat`,
+Before version 0.10.1, scripts ran on chat events if they had the group `Chat` and the name `Message`, `enableChat`,
 `disableChat` or `clearChat`. They now need a trigger, whatever their name.
 
 ## Good to know
