@@ -88,7 +88,7 @@ public class FakeAwsS3Client extends AwsS3Client {
               boolean nameMatch = matcher.test(name);
               getMetadata(name)
                       .onSuccess(metadata -> {
-                        if (!nameMatch && !nameMatches(matcher, metadata)) {
+                        if (!nameMatch && !matcher.test(metadata.getName())) {
                           processNext();
                         } else {
                           list.add(makeStreamEntry(name, metadata));

@@ -65,7 +65,7 @@ Then write `media/holiday-film/metadata.json`:
 
 | Field | Meaning |
 |---|---|
-| `name` | The title viewers see. |
+| `name` | The title viewers see. Without one, they see the folder's name. |
 | `playlist` | Where the main `.m3u8` is: a path on this server, starting with `media/`, or a full `https://` address. |
 | `duration` | The length in **milliseconds**: the number of seconds times 1000. The server stops the stream when this much has played, so too small a number cuts the end off. |
 | `live` | `true` for a live broadcast, `false` for a recording. |

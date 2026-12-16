@@ -10,6 +10,7 @@ import io.vertx.core.Vertx;
 import net.akaritakai.stream.UnitTests;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.models.stream.StreamEntry;
+import net.akaritakai.stream.models.stream.StreamMetadata;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -107,6 +108,24 @@ public class ListMetadataNamesTest {
         Predicate<String> holiday = name -> name.contains("Holiday");
         assertEquals(List.of("film-1", "film-2"), names(local(media), holiday));
         assertEquals(List.of("film-1", "film-2"), names(s3(media), holiday));
+    }
+
+    @Test
+    public void aFilmWithNoNameTakesItsStreamName() throws Exception {
+        Map<String, String> media = Map.of(
+                "friday-live", "{\"playlist\":\"p.m3u8\",\"live\":true,\"thumb\":\"t.jpg\"}",
+                "friday-blank", "{\"name\":\" \",\"playlist\":\"p.m3u8\"}");
+        for (AwsS3Client client : List.of(local(media), s3(media))) {
+            StreamMetadata live = get(client.getMetadata("friday-live"));
+            assertEquals("friday-live", live.getName());
+            assertEquals("p.m3u8", live.getPlaylist());
+            assertEquals("t.jpg", live.getThumb());
+            assertTrue(live.isLive());
+            assertEquals("friday-blank", get(client.getMetadata("friday-blank")).getName());
+            for (StreamEntry entry : get(client.listMetadataNames(any -> true))) {
+                assertEquals(entry.getName(), entry.getMetadata().getName());
+            }
+        }
     }
 
     @Test

@@ -22,6 +22,7 @@ import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.models.stream.StreamEntry;
 import net.akaritakai.stream.models.stream.StreamMetadata;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,6 +60,7 @@ public class AwsS3Client {
         .build();
   }
 
+  /** Reads a media item's metadata. If it gives no name, the stream's own name is used. */
   public Future<StreamMetadata> getMetadata(String name) {
     Promise<StreamMetadata> promise = Promise.promise();
     getFileData(getMetadataFilePath(name)).onFailure(promise::fail).onSuccess(data -> {
@@ -67,7 +69,7 @@ public class AwsS3Client {
         if (result == null) {
           throw new JsonMappingException(null, "it is null");
         }
-        promise.complete(result);
+        promise.complete(StringUtils.isBlank(result.getName()) ? result.toBuilder().name(name).build() : result);
       } catch (Exception e) {
         if (!promise.tryFail(e)) {
           LOG.error("unexpected exception", e);
@@ -110,11 +112,6 @@ public class AwsS3Client {
             .build();
   }
 
-  /** Whether a media item's own name is wanted. Its metadata may not have one. */
-  protected static boolean nameMatches(Predicate<String> matcher, StreamMetadata metadata) {
-    return metadata.getName() != null && matcher.test(metadata.getName());
-  }
-
   /** Says why a media item is left out of the list, so that one mistake doesn't hide the others. */
   protected static void logSkipped(String name, Throwable ex) {
     LOG.warn("Leaving {} out of the media list: can't read its metadata.json: {}", name,
@@ -138,7 +135,7 @@ public class AwsS3Client {
               boolean nameMatch = matcher.test(name);
               getMetadata(name)
                       .onSuccess(metadata -> {
-                        if (!nameMatch && !nameMatches(matcher, metadata)) {
+                        if (!nameMatch && !matcher.test(metadata.getName())) {
                           processNext();
                         } else {
                           list.add(makeStreamEntry(name, metadata));

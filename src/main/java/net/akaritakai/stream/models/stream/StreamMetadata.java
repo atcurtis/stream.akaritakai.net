@@ -14,7 +14,7 @@ import net.akaritakai.stream.json.NumberToDurationConverter;
 
 
 @Value
-@Builder
+@Builder(toBuilder = true)
 @JsonDeserialize(builder = StreamMetadata.StreamMetadataBuilder.class)
 public class StreamMetadata {
   String name;
