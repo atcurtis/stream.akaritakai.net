@@ -118,6 +118,22 @@ telemetry.size()                        // roughly how many people have the page
 discord.post('The film starts soon!');  // needs discordWebhookUrl; at most 2000 characters
 ```
 
+To post a chat message directly, without the ChatSend job:
+
+```js
+var ChatTypes = net.akaritakai.stream.models.chat.ChatMessageType;
+
+chat.sendMessage(chat.chatSendRequestBuilder()
+  .messageType(ChatTypes.TEXT)
+  .nickname('Host')
+  .message('Welcome!')
+  .build());
+```
+
+Write the class's full name, as here. The short name `ChatMessageType` exists, but `ChatMessageType.TEXT` is
+`undefined`. If you store the class in a variable, give the variable a different name, such as `ChatTypes`. Unlike the
+ChatSend job, this stops the script with an error if chat is off.
+
 `discord.post` returns `false` if no webhook is configured, and stops the script with an error if Discord refuses the
 message.
 
