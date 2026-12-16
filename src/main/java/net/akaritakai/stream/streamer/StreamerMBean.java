@@ -42,7 +42,10 @@ public interface StreamerMBean extends NotificationEmitter {
     String getStatus();
     boolean isLive();
     String getCurrentPlaylist();
+    /** The title viewers see. */
     String getCurrentMediaName();
+    /** The name the stream was started with. */
+    String getCurrentStreamName();
     Duration getCurrentDuration();
     Instant getCurrentStartTime();
     Instant getCurrentEndTime();

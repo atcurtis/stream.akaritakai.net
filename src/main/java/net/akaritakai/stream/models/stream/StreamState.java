@@ -4,6 +4,7 @@ import java.beans.ConstructorProperties;
 import java.time.Duration;
 import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -27,6 +28,8 @@ public class StreamState {
   boolean live;
   @JsonInclude(Include.NON_NULL) String playlist;
   @JsonInclude(Include.NON_NULL) String mediaName;
+  /** The name the stream was started with, which may differ from its title, mediaName. Not sent to viewers. */
+  @JsonIgnore String streamName;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = DurationToNumberConverter.class) Duration mediaDuration;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = InstantToNumberConverter.class) Instant startTime;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = InstantToNumberConverter.class) Instant endTime;

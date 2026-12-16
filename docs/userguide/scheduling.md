@@ -54,6 +54,8 @@ same minute, either may go first.
 `delay` and `seekTime` are lengths of time. Write lengths of time as `PT30S` (30 seconds), `PT5M` (5 minutes) or
 `PT1H2M3S`, or as a number of milliseconds.
 
+StreamPlay runs until its film ends or is stopped. Interrupting the job stops the film.
+
 StreamPlay fails if something is already playing, and ChatEnable fails if chat is already on.
 
 ## Values that change
@@ -105,8 +107,9 @@ On the **Jobs** tab:
 
 The built-in jobs come back at the next start if you delete them.
 
-The server runs at most four jobs at once. ChatEnable counts as running for as long as chat stays on, and so does a
-script that is waiting, so leave room for the rest.
+The server runs at most four jobs at once, unless you raise
+[`schedulerThreads`](installing.md#scheduler). ChatEnable counts as running for as long as chat stays on, StreamPlay for
+as long as its film does, and a script while it is waiting, so leave room for the rest.
 
 ### Trying again after a failure
 
