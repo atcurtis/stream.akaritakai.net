@@ -4,6 +4,8 @@ import org.apache.commons.text.StringSubstitutor;
 import org.apache.commons.text.lookup.StringLookup;
 import org.apache.commons.text.lookup.StringLookupFactory;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.util.HashMap;
@@ -71,6 +73,16 @@ public final class JobParameters {
                 throw new IllegalArgumentException("Job parameter " + entry.getKey() + ": " + reason(e), e);
             }
         }
+    }
+
+    /** Text that {@link #expand} turns back into value, whatever value contains. */
+    public static String escape(String value) {
+        if (!value.contains("${")) {
+            return value;
+        }
+        // $${ isn't enough: it stays as it is when there is no matching }. A - after the : would start a default.
+        return "${" + StringLookupFactory.KEY_URL_DECODER + ":"
+                + URLEncoder.encode(value, StandardCharsets.UTF_8).replace("-", "%2D") + "}";
     }
 
     /**

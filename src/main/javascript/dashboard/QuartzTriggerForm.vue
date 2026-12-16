@@ -4,12 +4,14 @@
     <b-form-row>
       <b-col>
         <b-form-group label="Trigger name" label-for="trigger-name">
-          <b-form-input id="trigger-name" v-model="form.name" :readonly="editing" required/>
+          <b-form-input v-if="form.when === 'event'" id="trigger-name" :value="form.event" readonly/>
+          <b-form-input v-else id="trigger-name" v-model="form.name" :readonly="editing" required/>
         </b-form-group>
       </b-col>
       <b-col>
         <b-form-group label="Group" label-for="trigger-group">
-          <b-form-input id="trigger-group" v-model="form.group" :readonly="editing" placeholder="DEFAULT"/>
+          <b-form-input v-if="form.when === 'event'" id="trigger-group" :value="eventGroup" readonly/>
+          <b-form-input v-else id="trigger-group" v-model="form.group" :readonly="editing" placeholder="DEFAULT"/>
         </b-form-group>
       </b-col>
     </b-form-row>
@@ -27,7 +29,12 @@
       <b-form-radio-group v-model="form.when" :options="whenOptions"/>
     </b-form-group>
 
-    <b-form-row v-if="form.when !== 'keep'">
+    <b-form-group v-if="form.when === 'event'" label="Event" label-for="trigger-event"
+                  description="Each event can have one trigger, which takes the event's name.">
+      <b-form-select id="trigger-event" v-model="form.event" :options="events"/>
+    </b-form-group>
+
+    <b-form-row v-if="form.when !== 'keep' && form.when !== 'event'">
       <b-col v-if="form.when === 'once'">
         <b-form-group label="Date" label-for="trigger-date">
           <b-form-input id="trigger-date" type="date" v-model="form.date"/>
@@ -79,12 +86,12 @@
   import {post, errorMessage} from './scheduling/api.js';
   import {JOB_DATA_HINT, valueRows, fitContent} from './jobDataHint.js';
   import {toCreateTriggerRequest, toTriggerForm, describeSchedule, sameMinuteWarning, todayIn, keyId, jobLabel, DAYS,
-    DEFAULT_TIME_ZONE, SET_VARIABLES} from './scheduling/schedule.js';
+    DEFAULT_TIME_ZONE, EVENT_GROUP, EVENTS, SET_VARIABLES} from './scheduling/schedule.js';
 
   function emptyForm() {
     return {
       name: '', group: '', description: '', when: 'once', date: todayIn(DEFAULT_TIME_ZONE), time: '17:00', days: [], cron: '',
-      timeZone: DEFAULT_TIME_ZONE, data: [{key: '', value: ''}],
+      timeZone: DEFAULT_TIME_ZONE, event: EVENTS[0].value, data: [{key: '', value: ''}],
     };
   }
 
@@ -104,11 +111,14 @@
         jobId: keyId({name: SET_VARIABLES, group: 'DEFAULT'}),
         formError: '',
         days: DAYS,
+        eventGroup: EVENT_GROUP,
+        events: EVENTS.map(({value, text}) => ({value, text: `${text} (${value})`})),
         whenOptions: [
           {value: 'once', text: 'Once'},
           {value: 'daily', text: 'Every day'},
           {value: 'weekly', text: 'Every week'},
           {value: 'cron', text: 'Cron'},
+          {value: 'event', text: 'On an event'},
         ],
         timeZones: typeof Intl.supportedValuesOf === 'function'
           ? Intl.supportedValuesOf('timeZone') : [DEFAULT_TIME_ZONE, 'UTC'],

@@ -5,6 +5,25 @@ export const DEFAULT_TIME_ZONE = 'America/Los_Angeles';
 export const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const IGNORE_MISFIRE_POLICY = -1;
 
+/** Triggers in this group are fired by the server when the event they are named after happens. */
+export const EVENT_GROUP = 'AUTO';
+/** The start time of an event's trigger, 9999-12-31: it is kept, but never fires by itself. */
+export const NEVER = Date.UTC(9999, 11, 31);
+export const EVENTS = [
+  {value: 'Stream-ONLINE', text: 'A film is started or resumed'},
+  {value: 'Stream-PAUSE', text: 'The film is paused'},
+  {value: 'Stream-OFFLINE', text: 'The film ends or is stopped'},
+  {value: 'Chat-Enable', text: 'Chat is turned on'},
+  {value: 'Chat-Disable', text: 'Chat is turned off'},
+  {value: 'Chat-Clear', text: 'Chat is cleared'},
+  {value: 'Chat-Message', text: 'A chat message is posted'},
+  {value: 'Server-Start', text: 'The server has started'},
+];
+
+function isEventTrigger(trigger) {
+  return trigger.scheduleType === 'SIMPLE' && trigger.startTime === NEVER;
+}
+
 function parseTime(time) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(time || '');
   if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
@@ -50,6 +69,12 @@ export function toCreateTriggerRequest(form, now = Date.now()) {
     priority: 5,
     jobDataMap: {},
   };
+  if (form.when === 'event') {
+    if (!form.event) {
+      throw new Error('Pick an event');
+    }
+    request.triggerKey = {name: form.event, group: EVENT_GROUP};
+  }
   if (!request.triggerKey.name) {
     throw new Error('Enter a trigger name');
   }
@@ -79,6 +104,10 @@ export function toCreateTriggerRequest(form, now = Date.now()) {
       request.schedule = {type: 'CRON', cronExpression: cronAt(form.time, `? * ${days.join(',')}`), timeZone};
       break;
     }
+    case 'event':
+      request.schedule = {type: 'SIMPLE'};
+      request.startAt = NEVER;
+      break;
     case 'keep':
       // Editing a trigger whose schedule the form can't express: /quartz/trigger/update keeps it.
       break;
@@ -117,7 +146,7 @@ function timeIn(timeZone, epochMs) {
  * The trigger form's fields for editing an existing trigger (as /quartz/triggers reports it), so that saving the
  * form unchanged makes the same trigger. scheduleEditable is false for a schedule the form can't express (a
  * repeating simple or calendar trigger, made by a script or the API): then when is 'keep', and saving leaves the
- * schedule as it is.
+ * schedule as it is. The same goes for an event's trigger, as its name says which event.
  */
 export function toTriggerForm(trigger, defaultTimeZone = DEFAULT_TIME_ZONE) {
   const timeZone = trigger.timeZone || defaultTimeZone;
@@ -128,7 +157,9 @@ export function toTriggerForm(trigger, defaultTimeZone = DEFAULT_TIME_ZONE) {
     cron: '', timeZone, data: data.length ? data : [{key: '', value: ''}],
   };
   let scheduleEditable = true;
-  if (trigger.scheduleType === 'CRON') {
+  if (isEventTrigger(trigger)) {
+    scheduleEditable = false;
+  } else if (trigger.scheduleType === 'CRON') {
     const cron = trigger.cronExpression || '';
     const daily = DAILY_CRON.exec(cron);
     const weekly = WEEKLY_CRON.exec(cron);
@@ -208,7 +239,15 @@ export function formatDuration(ms) {
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 }
 
+/** When the trigger fires next; blank for an event's trigger. */
+export function formatNextFire(trigger) {
+  return isEventTrigger(trigger) ? '' : formatLocal(trigger.nextFireTime);
+}
+
 export function describeSchedule(trigger) {
+  if (isEventTrigger(trigger)) {
+    return 'on event';
+  }
   switch (trigger.scheduleType) {
     case 'CRON':
       return `cron ${trigger.cronExpression}` + (trigger.timeZone ? ` (${trigger.timeZone})` : '');
@@ -231,7 +270,7 @@ function sameKey(a, b) {
 
 /** Triggers whose next fire time is within windowMs of nextFireMs, other than excludeKey. */
 export function nearbyTriggers(nextFireMs, triggers, excludeKey, windowMs = 60000) {
-  if (nextFireMs == null) {
+  if (nextFireMs == null || nextFireMs === NEVER) {
     return [];
   }
   return (triggers || []).filter(t => t.nextFireTime != null

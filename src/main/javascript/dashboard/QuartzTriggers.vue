@@ -11,7 +11,7 @@
       </template>
       <template #cell(job)="data">{{ keyText(data.item.job) }}</template>
       <template #cell(schedule)="data">{{ describeSchedule(data.item) }}</template>
-      <template #cell(nextFireTime)="data">{{ formatLocal(data.value) }}</template>
+      <template #cell(nextFireTime)="data">{{ formatNextFire(data.item) }}</template>
       <template #cell(state)="data">
         <b-badge :variant="stateVariant(data.value)">{{ data.value }}</b-badge>
         <b-badge v-if="data.item.running && data.value !== 'RUNNING'" variant="info" class="ml-1">running</b-badge>
@@ -50,7 +50,7 @@
 
 <script>
   import {post, errorMessage} from './scheduling/api.js';
-  import {describeSchedule, formatLocal, triggerRows, keepExpanded} from './scheduling/schedule.js';
+  import {describeSchedule, formatLocal, formatNextFire, triggerRows, keepExpanded} from './scheduling/schedule.js';
   import {followSchedulerEvents} from './scheduling/events.js';
   import QuartzTriggerForm from './QuartzTriggerForm.vue';
 
@@ -86,6 +86,7 @@
     methods: {
       describeSchedule,
       formatLocal,
+      formatNextFire,
       keyText(key) {
         return key ? `${key.group}.${key.name}` : '';
       },

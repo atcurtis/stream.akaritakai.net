@@ -83,13 +83,43 @@ job fails without doing anything.
 - **Cron**, for anything else, such as `0 0 17 ? * THU` for Thursdays at 17:00. The fields are second, minute, hour, day
   of the month, month and day of the week, in the
   [Quartz format](https://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/crontrigger.html); one of the two
-  day fields must be `?`.
+  day fields must be `?`;
+- **On an event**, when something happens rather than at a time; see [below](#when-something-happens).
 
 A trigger can be paused, resumed, edited and deleted from the list. Click its name for details. Its name, group and job
 can't be changed later. A one-time trigger disappears once it has fired.
 
 If the server was off when a trigger was due, the trigger fires once as soon as the server is back. Missed
 SetVariables triggers are all applied, in order.
+
+### When something happens
+
+Choose **On an event** to run a job each time one of these happens:
+
+| Trigger | Fires when | Adds this job data |
+|---|---|---|
+| `Stream-ONLINE` | A film is started or resumed. With a delay or a start time, that is when the countdown begins. | The stream's details, below |
+| `Stream-PAUSE` | The film is paused | The stream's details |
+| `Stream-OFFLINE` | The film ends or is stopped | `status`, `live` |
+| `Chat-Enable` | Chat is turned on | |
+| `Chat-Disable` | Chat is turned off | |
+| `Chat-Clear` | Chat is cleared, but left on | |
+| `Chat-Message` | A message is posted | `nick`, `message`, `type` (`TEXT` or `EMOJI`) and `source` (the sender's address, if it has one) |
+| `Server-Start` | The server has started | |
+
+The stream's details are `status` (`ONLINE` or `PAUSE`), `live` (`true` or `false`), `mediaName` (the film's title),
+`playlist`, `startTime` and, for recordings, `endTime`, `mediaDuration` and `seekTime`. Times look like
+`2027-01-01T19:00:00Z`, and lengths like `PT1H30M`.
+
+For example, to play a second film after each one, choose `Stream-OFFLINE`, the job StreamPlay and the job data
+`streamName` = `second-film`. Pause the trigger when you want it to stop, as it also fires when the second film ends.
+
+- The trigger takes the event's name, in the group `AUTO`, so each event can have one. To do several things, let it
+  run a [script](scripting.md#reacting-to-events).
+- Where the trigger's own job data has the same key as the event's, the trigger's wins.
+- SetVariables turns all of the job data into variables, the event's included.
+- A job that posts to chat fires `Chat-Message` again. Use a script that checks the message first, or it goes on
+  forever.
 
 ## Jobs
 

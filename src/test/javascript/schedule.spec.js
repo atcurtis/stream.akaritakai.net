@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toCreateTriggerRequest, toTriggerForm, toJobForm, toUpdateJobRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded, jobRows, jobLabel}
+import {toCreateTriggerRequest, toTriggerForm, toJobForm, toUpdateJobRequest, zonedToEpochMs, describeSchedule, nearbyTriggers, todayIn, keyId, formatDuration, formatLocal, triggerRows, keepExpanded, jobRows, jobLabel, formatNextFire, NEVER}
   from '../../main/javascript/dashboard/scheduling/schedule.js';
 
 const base = {
@@ -324,4 +324,26 @@ test('editingAJobWithoutDataOrGroupStartsEmpty', () => {
   assert.deepEqual(request.jobKey, {name: 'x', group: 'DEFAULT'});
   assert.deepEqual(request.jobDataMap, {});
   assert.equal(request.shouldRecover, false);
+});
+
+test('anEventTriggerIsNamedAfterItsEventAndNeverFiresByTime', () => {
+  const request = toCreateTriggerRequest(
+    {...base, name: 'ignored', group: 'ignored', when: 'event', event: 'Stream-OFFLINE'}, NOW);
+  assert.deepEqual(request.triggerKey, {name: 'Stream-OFFLINE', group: 'AUTO'});
+  assert.equal(new Date(request.startAt).toISOString(), '9999-12-31T00:00:00.000Z');
+  assert.equal(request.schedule.type, 'SIMPLE');
+  assert.throws(() => toCreateTriggerRequest({...base, when: 'event', event: ''}, NOW), /Pick an event/);
+});
+
+test('anEventTriggerSaysSoAndKeepsItsScheduleWhenEdited', () => {
+  const trigger = {key: {name: 'Chat-Message', group: 'AUTO'}, job: {name: 'Script', group: 'DEFAULT'}, jobDataMap: {},
+    scheduleType: 'SIMPLE', repeatCount: 0, startTime: NEVER, nextFireTime: NEVER};
+  assert.equal(describeSchedule(trigger), 'on event');
+  assert.equal(formatNextFire(trigger), '');
+  const {form, scheduleEditable} = toTriggerForm(trigger);
+  assert.equal(form.when, 'keep');
+  assert.equal(scheduleEditable, false);
+  assert.equal(toCreateTriggerRequest(form, NOW).schedule, undefined);
+  // Two of them don't fire within a minute of each other
+  assert.deepEqual(nearbyTriggers(NEVER, [trigger], {name: 'Chat-Enable', group: 'AUTO'}), []);
 });

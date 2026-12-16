@@ -159,17 +159,13 @@ long waits, use a trigger.
 `console.log`, `console.warn` and `console.error` write to the server log. `print` writes to the log and to the output
 on the Script tab.
 
-## Reacting to chat
+## Reacting to events
 
-If you save a script with the group `Chat` and one of these names, and make a script job from it, the server runs it when
-that happens:
+A script can run when something happens, such as a film ending or a chat message arriving: save it, then make a trigger
+for the **Script** job with **When** set to **On an event**. The
+[list of events](scheduling.md#when-something-happens) says what `job` holds for each.
 
-| Name | Runs when |
-|---|---|
-| `Message` | A message is posted. `job` has its `nick`, `message`, `type` (`TEXT` or `EMOJI`) and `source` (the sender's address). |
-| `enableChat`, `disableChat`, `clearChat` | Chat is turned on, off, or cleared |
-
-For example, as `Chat` / `Message`:
+For example, for `Chat-Message`:
 
 ```js
 if (String(job.get('message')) === '!next') {
@@ -183,6 +179,9 @@ if (String(job.get('message')) === '!next') {
 
 The script's own messages run it again, so always check the message first, as this does. Without that it
 would answer itself forever.
+
+Before version 0.11.0, scripts ran on chat events if they had the group `Chat` and the name `Message`, `enableChat`,
+`disableChat` or `clearChat`. They now need a trigger, whatever their name.
 
 ## Good to know
 
