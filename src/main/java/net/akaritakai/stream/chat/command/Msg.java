@@ -52,6 +52,7 @@ public class Msg implements ChatCommand {
                         .message(target[1])
                         .nickname(request.getNickname() + "\u2794" + target[0])
                         .source(request.getSource())
+                        .clientId(request.getClientId())
                         .build(),
                 ChatTarget.builder()
                         .clients(clients)

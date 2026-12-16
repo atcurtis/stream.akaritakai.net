@@ -18,6 +18,7 @@ public class Me implements ChatCommand {
                         .message(" . o O (  " + args + "  )")
                         .nickname(request.getNickname())
                         .source(request.getSource())
+                        .clientId(request.getClientId())
                         .build(),
                 null);
     }

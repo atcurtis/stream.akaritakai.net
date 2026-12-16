@@ -43,6 +43,9 @@ shown in your own time zone.
 Click the smiley to pick an emoji, or type its name between colons, such as `:wave:`. Your host may have
 added extra ones, which also work by name. Put a space on each side of the name of an extra emoji.
 
+Each tab's nick has a colour. You keep yours if you change nick, and anyone who takes your old nick gets a
+different one, so you can tell them apart.
+
 ### Commands
 
 Type these as a message. Only you see the reply, except where noted.

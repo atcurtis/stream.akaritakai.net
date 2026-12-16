@@ -54,6 +54,8 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
   private static final long NICK_GRACE_MS = 60_000;
   private final NickRegistry _nicks = new NickRegistry(NICK_GRACE_MS, System::currentTimeMillis);
 
+  private final NickColors _nickColors = new NickColors(10_000);
+
   private final AtomicInteger _sequenceNumber = new AtomicInteger();
   private final ConcurrentMap<String, ChatCommand> _commands = new ConcurrentHashMap<>();
 
@@ -134,7 +136,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
           @Override
           public ChatMessage send(ChatSendRequest chatSendRequest, ChatTarget chatTarget) {
             scanForEmoji(history, chatSendRequest);
-            return history.addMessage(chatSendRequest, chatTarget);
+            return addMessage(history, chatSendRequest, chatTarget);
           }
 
           @Override
@@ -143,7 +145,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
           }
         });
       } else {
-        message = history.addMessage(
+        message = addMessage(history,
                 ChatSendRequest.builder()
                         .messageType(ChatMessageType.TEXT)
                         .message("Unknown command: " + cmd[0])
@@ -161,7 +163,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
       return;
     } catch (Exception ex) {
       LOG.warn("Exception processing command {}", request, ex);
-      ChatMessage message = history.addMessage(
+      ChatMessage message = addMessage(history,
               ChatSendRequest.builder()
                       .messageType(ChatMessageType.TEXT)
                       .message("Error: " + ex.getClass().getSimpleName())
@@ -175,6 +177,12 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "sendMessage", "Message", ChatMessage.class.getName(), null, message);
       sendNotification(n);
     }
+  }
+
+  private ChatMessage addMessage(ChatHistory history, ChatSendRequest request, ChatTarget target) {
+    String nickColor = request.getMessageType() == ChatMessageType.TEXT
+        ? _nickColors.color(request.getClientId(), request.getNickname()) : null;
+    return history.addMessage(request, target, nickColor);
   }
 
   private void scanForEmoji(ChatHistory currentHistory, ChatSendRequest request) {
@@ -209,7 +217,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
       } else if (request.getMessageType() == ChatMessageType.TEXT) {
         scanForEmoji(currentHistory, request);
       }
-      ChatMessage message = currentHistory.addMessage(request);
+      ChatMessage message = addMessage(currentHistory, request, null);
       Notification n = new AttributeChangeNotification(this, _sequenceNumber.getAndIncrement(), System.currentTimeMillis(),
               "sendMessage", "Message", ChatMessage.class.getName(), null, message);
       sendNotification(n);
