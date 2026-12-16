@@ -65,6 +65,7 @@ The exit status is 0 when the command worked. When it didn't, a long error appea
 | `Connection refused` | No server is running on that port |
 | `response code: 401` | The API key is wrong |
 | `response code: 409` | It doesn't fit what is going on, such as starting a film while one plays, or turning on chat that is on |
+| `unable to find valid certification path` | With `--sslApi true`: Java doesn't trust the server's [certificate](installing.md#https) |
 | `FileNotFoundException` | No such film, or its `metadata.json` can't be read |
 
 The `--startAt` option and the `chat setemoji` command are listed in the program's help but don't work in this version.

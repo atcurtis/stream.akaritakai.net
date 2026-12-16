@@ -6,7 +6,7 @@
 
     <groupId>org.xiphis</groupId>
     <artifactId>xtreme</artifactId>
-    <version>0.8.23</version>
+    <version>0.8.24</version>
     <!--packaging>pom</packaging-->
 
     <properties>
@@ -218,7 +218,6 @@
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-lts8on</artifactId>
             <version>2.73.14</version>
-            <scope>runtime</scope>
         </dependency>
 
         <dependency>

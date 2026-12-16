@@ -53,6 +53,7 @@ Include `index.html` in the address you give people: the bare address shows an e
 |---|---|---|
 | `port` | none | HTTP port. Always set it, here or with `--port`. |
 | `sslPort` | 8443 | HTTPS port; `-1` turns HTTPS off. See [HTTPS](#https). |
+| `sslCertFile`, `sslKeyFile` | none | Your own certificate and its private key. See [HTTPS](#https). |
 | `bind` | `0.0.0.0` | Address to listen on. Use `127.0.0.1` when only a proxy on the same machine should connect. |
 | `logRequestInfo` | `false` | Logs every request with its headers. Useful when setting up a proxy. |
 | `development` | `false` | For working on the program: lets web pages from other sites read the server's responses, and always reads films from `mediaRootDir`. |
@@ -101,15 +102,29 @@ allow all of its subdomains, though not the domain itself.
 
 ## HTTPS
 
-Unless `sslPort` is `-1`, the server also listens for HTTPS with a certificate it makes for itself at each
-start. Browsers warn about such a certificate, so for real use put the server
-[behind a reverse proxy](#behind-a-reverse-proxy) that has a proper one.
+Unless `sslPort` is `-1`, the server also listens for HTTPS. If you don't give it a certificate, it makes a new one
+for itself at each start, which browsers warn about. That will do for a trial. For real use, either put the server
+[behind a reverse proxy](#behind-a-reverse-proxy) that has a proper certificate, or give the server one:
 
-If you do use the built-in HTTPS:
+```json
+"sslPort": 8443,
+"sslCertFile": "/etc/letsencrypt/live/stream.example.com/fullchain.pem",
+"sslKeyFile": "/etc/letsencrypt/live/stream.example.com/privkey.pem"
+```
+
+- Both are PEM files. `sslCertFile` holds the server's certificate first, then any intermediate ones. The key in
+  `sslKeyFile` must not be protected by a password, so make sure only the server's user account can read it.
+- Set both or neither. The server won't start if one is missing, can't be read, or if the key belongs to a different
+  certificate; the error names the setting at fault.
+- The files are read only at startup, so restart the server after renewing the certificate.
+
+When viewers use the built-in HTTPS directly:
 
 - By default, films requested over HTTPS are redirected to plain HTTP, which browsers may refuse to mix into a
   secure page. Start the server with `run --sslMedia true` to serve them over HTTPS.
 - `--sslApi true`, given before `run`, makes the server accept dashboard and command requests only over HTTPS.
+  [Commands](command-line.md) then need `--sslApi true` too, and work only if Java trusts the certificate and `--host`
+  is the name in it. They don't accept the certificate that the server makes for itself.
 
 ## Behind a reverse proxy
 

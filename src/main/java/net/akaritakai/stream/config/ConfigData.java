@@ -21,6 +21,11 @@ public class ConfigData {
   int sslPort;
   String bind;
 
+  // PEM files with the https server's certificate (followed by any intermediate certificates) and its unencrypted
+  // private key. Set both or neither; with neither, the server generates a self-signed certificate
+  String sslCertFile;
+  String sslKeyFile;
+
   @ToString.Exclude
   String discordToken;
 
