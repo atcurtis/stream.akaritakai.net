@@ -87,6 +87,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
             .live(state.isLive())
             .playlist(state.getPlaylist())
             .mediaName(state.getMediaName())
+            .streamName(state.getStreamName())
             .mediaDuration(state.getMediaDuration())
             .startTime(state.getStartTime())
             .endTime(state.getEndTime())
@@ -116,6 +117,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
             .status(StreamStateType.ONLINE)
             .playlist(metadata.getPlaylist())
             .mediaName(metadata.getName())
+            .streamName(request.getName())
             .startTime(startTime)
             .live(metadata.isLive());
 
@@ -303,6 +305,11 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
   @Override
   public String getCurrentMediaName() {
     return Optional.ofNullable(getStreamState()).map(StreamState::getMediaName).orElse(null);
+  }
+
+  @Override
+  public String getCurrentStreamName() {
+    return Optional.ofNullable(getStreamState()).map(StreamState::getStreamName).orElse(null);
   }
 
   @Override

@@ -55,6 +55,7 @@ public class StreamJobsTest {
         @Override public boolean isLive() { return false; }
         @Override public String getCurrentPlaylist() { return null; }
         @Override public String getCurrentMediaName() { return null; }
+        @Override public String getCurrentStreamName() { return null; }
         @Override public Duration getCurrentDuration() { return null; }
         @Override public Instant getCurrentStartTime() { return null; }
         @Override public Instant getCurrentEndTime() { return null; }

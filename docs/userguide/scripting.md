@@ -88,6 +88,7 @@ localStorage.setItem('nextFilm', films[0].name);
 ```js
 streamer.getStatus()             // OFFLINE, ONLINE or PAUSE
 streamer.getCurrentMediaName()   // the film's title, or null
+streamer.getCurrentStreamName()  // its folder's name, or null
 JSON.parse(streamer.getState())  // everything: position, times, length
 streamer.pauseStream();
 streamer.stopStream();
