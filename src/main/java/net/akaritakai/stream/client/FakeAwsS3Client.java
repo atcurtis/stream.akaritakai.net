@@ -102,6 +102,9 @@ public class FakeAwsS3Client extends AwsS3Client {
                       .onFailure(ex -> {
                         if (ex instanceof NoSuchFileException) {
                           processNext();
+                        } else if (ex instanceof IOException) { // malformed JSON included
+                          logSkipped(name, ex);
+                          processNext();
                         } else {
                           fail(ex);
                         }

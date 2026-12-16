@@ -14,12 +14,15 @@ import com.amazonaws.services.s3.model.ObjectListing;
 import com.amazonaws.services.s3.model.S3Object;
 import com.amazonaws.services.s3.model.S3ObjectInputStream;
 import com.amazonaws.services.s3.model.S3ObjectSummary;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.vertx.core.*;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.models.stream.StreamEntry;
 import net.akaritakai.stream.models.stream.StreamMetadata;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,6 +41,12 @@ public class AwsS3Client {
     _bucketName = config.getAwsBucketName();
   }
 
+  AwsS3Client(Vertx vertx, AmazonS3 client, String bucketName) {
+    _vertx = vertx;
+    _client = client;
+    _bucketName = bucketName;
+  }
+
   private static AmazonS3 buildAwsClient(ConfigData config) {
     if (config.isDevelopment() || !config.isAwsDirectory()) {
       return null; // We won't build the S3 client for dev usage
@@ -51,12 +60,16 @@ public class AwsS3Client {
         .build();
   }
 
+  /** Reads a media item's metadata. If it gives no name, the stream's own name is used. */
   public Future<StreamMetadata> getMetadata(String name) {
     Promise<StreamMetadata> promise = Promise.promise();
     getFileData(getMetadataFilePath(name)).onFailure(promise::fail).onSuccess(data -> {
       try {
         StreamMetadata result = OBJECT_MAPPER.readValue(data, StreamMetadata.class);
-        promise.complete(result);
+        if (result == null) {
+          throw new JsonMappingException(null, "it is null");
+        }
+        promise.complete(StringUtils.isBlank(result.getName()) ? result.toBuilder().name(name).build() : result);
       } catch (Exception e) {
         if (!promise.tryFail(e)) {
           LOG.error("unexpected exception", e);
@@ -99,6 +112,12 @@ public class AwsS3Client {
             .build();
   }
 
+  /** Says why a media item is left out of the list, so that one mistake doesn't hide the others. */
+  protected static void logSkipped(String name, Throwable ex) {
+    LOG.warn("Leaving {} out of the media list: can't read its metadata.json: {}", name,
+            ex instanceof JsonProcessingException json ? json.getOriginalMessage() : ex.toString());
+  }
+
   public Future<List<StreamEntry>> listMetadataNames(Predicate<String> matcher, int limit) {
     Promise<List<StreamEntry>> promise = Promise.promise();
     _vertx.runOnContext(event -> {
@@ -127,7 +146,14 @@ public class AwsS3Client {
                           }
                         }
                       })
-                      .onFailure(promise::fail);
+                      .onFailure(ex -> {
+                        if (ex instanceof JsonProcessingException) {
+                          logSkipped(name, ex);
+                          processNext();
+                        } else {
+                          promise.fail(ex); // the bucket can't be read, so the rest would fail too
+                        }
+                      });
               return;
             }
           }

@@ -115,7 +115,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
     StreamState.StreamStateBuilder builder = StreamState.builder()
             .status(StreamStateType.ONLINE)
             .playlist(metadata.getPlaylist())
-            .mediaName(Optional.ofNullable(metadata.getName()).orElse("LIVE"))
+            .mediaName(metadata.getName())
             .startTime(startTime)
             .live(metadata.isLive());
 
