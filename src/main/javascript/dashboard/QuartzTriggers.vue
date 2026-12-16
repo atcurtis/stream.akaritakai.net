@@ -31,7 +31,7 @@
       </template>
       <template #row-details="data">
         <dl class="row mb-0 small">
-          <dt class="col-sm-2">Description</dt><dd class="col-sm-10">{{ data.item.description || '—' }}</dd>
+          <dt class="col-sm-2">Description</dt><dd class="col-sm-10 keep-lines">{{ data.item.description || '—' }}</dd>
           <dt class="col-sm-2">Job data</dt>
           <dd class="col-sm-10 monospace">{{ JSON.stringify(data.item.jobDataMap || {}) }}</dd>
           <dt class="col-sm-2">Start / end</dt>
