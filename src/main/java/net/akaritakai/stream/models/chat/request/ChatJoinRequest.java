@@ -18,7 +18,7 @@ public class ChatJoinRequest extends ChatRequest {
 
   String nickname;
 
-  /** A random id the browser keeps, so its tabs and reconnects count as one client. */
+  /** A random id the browser tab keeps, so its reloads and reconnects count as one client. */
   @JsonInclude(JsonInclude.Include.NON_NULL) String clientId;
 
   @JsonPOJOBuilder(withPrefix = "")
