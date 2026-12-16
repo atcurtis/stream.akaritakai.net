@@ -16,7 +16,7 @@ import static org.junit.Assert.*;
 
 @Category(UnitTests.class)
 public class InstantArgumentTypeTest {
-    private final InstantArgumentType type = new InstantArgumentType();
+    private final InstantArgumentType type = InstantArgumentType.SINGLETON;
 
     private Instant parse(String value) throws ArgumentParserException {
         return type.convert(null, null, value);

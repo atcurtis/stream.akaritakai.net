@@ -15,8 +15,13 @@ import java.util.regex.Pattern;
  * now such as {@code PT5M}; or a date and time with its time zone, such as {@code 2027-01-01T19:00:00Z}. argparse4j
  * can't build an {@link Instant} by itself, as it has no String constructor or valueOf.
  */
-public class InstantArgumentType implements ArgumentType<Instant> {
+public final class InstantArgumentType implements ArgumentType<Instant> {
+    public static final InstantArgumentType SINGLETON = new InstantArgumentType();
+
     private static final Pattern NUMBER = Pattern.compile("\\s*[+-]?\\d+\\s*");
+
+    private InstantArgumentType() {
+    }
 
     @Override
     public Instant convert(ArgumentParser parser, Argument arg, String value) throws ArgumentParserException {

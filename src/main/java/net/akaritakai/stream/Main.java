@@ -176,7 +176,7 @@ public class Main {
                 .help("API Configuration requires SSL");
         argumentParser.addArgument("--delay").dest("delay").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType()).help(FeatureControl.SUPPRESS);
-        argumentParser.addArgument("--startAt").dest("startAt").type(new InstantArgumentType()).help(FeatureControl.SUPPRESS);
+        argumentParser.addArgument("--startAt").dest("startAt").type(InstantArgumentType.SINGLETON).help(FeatureControl.SUPPRESS);
         argumentParser.addArgument("--host").dest("host").setDefault("localhost").help(FeatureControl.SUPPRESS);
         Subparsers subparsers = argumentParser.addSubparsers().metavar("COMMAND");
         Subparser run = subparsers.addParser("run").setDefault("command", Command.RUN)
@@ -196,7 +196,7 @@ public class Main {
                 .description("Start the stream");
         p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
         p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
-        p.addArgument("--startAt").dest("startAt").type(new InstantArgumentType());
+        p.addArgument("--startAt").dest("startAt").type(InstantArgumentType.SINGLETON);
         p.addArgument("video-name").dest("video");
 
         p = stream.addParser("prefetch").setDefault("command", Command.STREAM_PREFETCH)
@@ -212,7 +212,7 @@ public class Main {
                 .description("Resume the stream");
         p.addArgument("--delay").dest("delay").type(new DurationArgumentType());
         p.addArgument("--seekTime").dest("seekTime").type(new DurationArgumentType());
-        p.addArgument("--startAt").dest("startAt").type(new InstantArgumentType());
+        p.addArgument("--startAt").dest("startAt").type(InstantArgumentType.SINGLETON);
 
         Subparsers chat = subparsers.addParser("chat").description("Chat/Interactive Operations").addSubparsers();
         chat.addParser("clear").setDefault("command", Command.CHAT_CLEAR)
