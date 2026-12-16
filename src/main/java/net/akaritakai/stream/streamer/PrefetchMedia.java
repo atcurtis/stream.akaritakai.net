@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 public class PrefetchMedia {
 
@@ -59,7 +60,7 @@ public class PrefetchMedia {
                         new PoolOptions().setHttp1MaxSize(20)));
     }
 
-    private PrefetchMedia(Vertx vertx, ConfigData config, Map<String, ReadAheadProxyHandler> clientMap,
+    PrefetchMedia(Vertx vertx, ConfigData config, Map<String, ReadAheadProxyHandler> clientMap,
                          HttpClient defaultHttpClient, HttpClient defaultHttpsClient) {
         _vertx = vertx;
         _config = config;
@@ -139,13 +140,12 @@ public class PrefetchMedia {
             int first = firstSegmentAt(segments, seekTime);
             for (int i = first; i < Math.min(segments.size(), first + readAhead); i++) {
                 URI segmentUri = variantUri.resolve(segments.get(i).uri());
-                fetches.add(send(httpClient, segmentUri)
-                        .compose(response -> {
-                            if (response.statusCode() != 200) {
-                                LOG.warn("Prefetch: {} returned {}", segmentUri, response.statusCode());
-                            }
-                            return response.pipeTo(new BitBucket());
-                        })
+                fetches.add(fetch(httpClient, segmentUri, response -> {
+                    if (response.statusCode() != 200) {
+                        LOG.warn("Prefetch: {} returned {}", segmentUri, response.statusCode());
+                    }
+                    return response.pipeTo(new BitBucket());
+                })
                         .onSuccess(ignore -> LOG.debug("Prefetch: fetched {}", segmentUri))
                         .onFailure(ex -> LOG.warn("Prefetch: failed to fetch {}", segmentUri, ex)));
             }
@@ -186,14 +186,18 @@ public class PrefetchMedia {
     }
 
     private Future<String> fetchText(HttpClient httpClient, URI uri) {
-        return send(httpClient, uri).compose(response -> response.body().compose(body -> response.statusCode() == 200
+        return fetch(httpClient, uri, response -> response.body().compose(body -> response.statusCode() == 200
                 ? Future.succeededFuture(body.toString(StandardCharsets.UTF_8))
                 : Future.failedFuture(new IllegalStateException("GET " + uri + " returned " + response.statusCode()))));
     }
 
-    private Future<HttpClientResponse> send(HttpClient httpClient, URI uri) {
+    /**
+     * Requests uri and hands the response to reader as it arrives. A reader added to the returned future instead
+     * could come too late: the body isn't kept for it, so it would look empty.
+     */
+    private <T> Future<T> fetch(HttpClient httpClient, URI uri, Function<HttpClientResponse, Future<T>> reader) {
         return httpClient.request(HttpMethod.GET, uri.getPort(), uri.getHost(), uri.getRawPath())
-                .compose(HttpClientRequest::send);
+                .compose(request -> request.send().compose(reader));
     }
 
     private static class BitBucket implements WriteStream<Buffer> {
