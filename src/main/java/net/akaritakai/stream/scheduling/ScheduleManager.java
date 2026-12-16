@@ -49,23 +49,35 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
 
     private final Scheduler _scheduler;
 
-    public ScheduleManager(TouchTimer timer) throws Exception {
+    private static final int MIN_THREADS = 4;
+
+    public ScheduleManager(TouchTimer timer, ConfigData config) throws Exception {
         LOG.debug("construction");
-        _scheduler = createFactory().getScheduler();
+        _scheduler = createFactory(JDBC_URL, "QuartzScheduler", true, threadCount(config)).getScheduler();
         _scheduler.getListenerManager().addJobListener(new SchedulerRetryListener());
         timer.touch("scheduler created");
     }
 
-    public static SchedulerFactory createFactory() throws Exception {
-        return createFactory(JDBC_URL, "QuartzScheduler", true);
+    /** How many jobs may run at once: the config's schedulerThreads, but at least {@value #MIN_THREADS}. */
+    static int threadCount(ConfigData config) {
+        Integer threads = config.getSchedulerThreads();
+        if (threads == null) {
+            return MIN_THREADS;
+        }
+        if (threads < MIN_THREADS) {
+            LOG.warn("schedulerThreads is {}; using the minimum, {}", threads, MIN_THREADS);
+            return MIN_THREADS;
+        }
+        return threads;
     }
 
-    public static SchedulerFactory createFactory(String jdbcUrl, String schedulerName, boolean jmxExport) throws Exception {
+    public static SchedulerFactory createFactory(String jdbcUrl, String schedulerName, boolean jmxExport,
+                                                 int threads) throws Exception {
         StdSchedulerFactory schedulerFactory = new StdSchedulerFactory();
         Properties schedulerProperties = new Properties();
         schedulerProperties.setProperty("org.quartz.scheduler.instanceName", schedulerName);
         schedulerProperties.setProperty("org.quartz.threadPool.class", org.quartz.simpl.SimpleThreadPool.class.getName());
-        schedulerProperties.setProperty("org.quartz.threadPool.threadCount", "4");
+        schedulerProperties.setProperty("org.quartz.threadPool.threadCount", String.valueOf(threads));
         schedulerProperties.setProperty("org.quartz.jobStore.class", SqlLiteJobStoreTX.class.getName());
         schedulerProperties.setProperty("org.quartz.jobStore.driverDelegateClass", SqlLiteJDBCDelegate.class.getName());
         schedulerProperties.setProperty("org.quartz.jobStore.dataSource", "myDS");

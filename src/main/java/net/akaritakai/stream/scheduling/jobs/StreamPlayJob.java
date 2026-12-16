@@ -69,9 +69,8 @@ public class StreamPlayJob extends AbstractStreamJob implements InterruptableJob
             streamer.startStream(handback.request);
             countDownLatch.await();
 
-            StreamState state = readValue(streamer.getState(), StreamState.class);
-
-            if (handback.request.getName().equals(state.getMediaName())) {
+            // Once the stream has moved off the film, the same film playing is another showing of it
+            if (!handback.movedOff && handback.request.getName().equals(streamer.getCurrentStreamName())) {
                 streamer.stopStream();
             }
         } finally {
@@ -91,10 +90,11 @@ public class StreamPlayJob extends AbstractStreamJob implements InterruptableJob
                     return;
                 }
                 StreamState state = (StreamState) ((AttributeChangeNotification) notification).getNewValue();
-                if (handback.request.getName().equals(state.getMediaName())) {
+                if (handback.request.getName().equals(state.getStreamName())) {
                     return;
                 }
 
+                handback.movedOff = true;
                 handback.latch.countDown();
                 break;
         }
@@ -103,6 +103,7 @@ public class StreamPlayJob extends AbstractStreamJob implements InterruptableJob
     private static class Handback {
         final StreamStartRequest request;
         final CountDownLatch latch;
+        volatile boolean movedOff;
 
         private Handback(StreamStartRequest request) {
             this.request = Objects.requireNonNull(request);

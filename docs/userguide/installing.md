@@ -75,6 +75,12 @@ Include `index.html` in the address you give people: the bare address shows an e
 
 You can also manage emoji on the [dashboard](running-a-stream.md#emojis).
 
+### Scheduler
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `schedulerThreads` | 4 | How many [jobs](scheduling.md#jobs) can run at once. The minimum is 4. Raise it if jobs start late because films, chat or waiting scripts take up the rest. |
+
 ### Scripts
 
 | Setting | Meaning |

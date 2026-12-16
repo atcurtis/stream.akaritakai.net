@@ -21,7 +21,7 @@ public final class TestDatabase {
         if (scheduler == null) {
             File file = File.createTempFile("stream-test-", ".db");
             file.deleteOnExit();
-            scheduler = ScheduleManager.createFactory(GlobalNames.jdbcUrl(file.getAbsolutePath()), "TestScheduler", false)
+            scheduler = ScheduleManager.createFactory(GlobalNames.jdbcUrl(file.getAbsolutePath()), "TestScheduler", false, 4)
                     .getScheduler();
         }
         return scheduler;

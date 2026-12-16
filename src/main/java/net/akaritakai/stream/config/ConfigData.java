@@ -59,6 +59,9 @@ public class ConfigData {
   // Sites scripts may fetch() from, and fetch's limits; missing means scripts may fetch nothing
   ScriptFetchConfig scriptFetch;
 
+  // How many jobs the scheduler runs at once; missing or less than 4 means 4
+  Integer schedulerThreads;
+
   // Discord webhook scripts' discord.post sends to; missing means posts are only logged. Secret: never log it
   @ToString.Exclude
   String discordWebhookUrl;
