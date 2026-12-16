@@ -52,6 +52,7 @@ Include `index.html` in the address you give people: the bare address shows an e
 | `sslPort` | 8443 | HTTPS port; `-1` turns HTTPS off. See [HTTPS](#https). |
 | `sslCertFile`, `sslKeyFile` | none | Your own certificate and its private key. See [HTTPS](#https). |
 | `bind` | `0.0.0.0` | Address to listen on. Use `127.0.0.1` when only a proxy on the same machine should connect. |
+| `bindSsl` | same as `bind` | Address to listen on for HTTPS, if it should differ. See [HTTPS for others, HTTP for yourself](#https-for-others-http-for-yourself). |
 | `webRootDir` | `/webroot` | Where the web pages are inside the program. Leave it out, unless you serve them [from a CDN](#web-pages-from-a-cdn). |
 | `logRequestInfo` | `false` | Logs every request with its headers. Useful when setting up a proxy. |
 | `development` | `false` | For working on the program: lets web pages from other sites read the server's responses, and always reads films from `mediaRootDir`. |
@@ -130,6 +131,32 @@ When viewers use the built-in HTTPS directly:
 - `--sslApi true`, given before `run`, makes the server accept dashboard and command requests only over HTTPS.
   [Commands](command-line.md) then need `--sslApi true` too, and work only if Java trusts the certificate and `--host`
   is the name in it. They don't accept the certificate that the server makes for itself.
+
+### HTTPS for others, HTTP for yourself
+
+Commands don't accept the certificate that the server makes for itself, and over plain HTTP from another computer
+they would send the API key unencrypted. You can avoid both problems by keeping plain HTTP inside the machine, and
+letting everyone else connect by HTTPS:
+
+```json
+"port": 8080,
+"bind": "127.0.0.1",
+"sslPort": 8443,
+"bindSsl": "0.0.0.0"
+```
+
+```bash
+bin/xtreme -f config.json run --sslMedia true
+```
+
+- Run [commands](command-line.md) on the server's own machine, as usual. They use HTTP, and the key never crosses the
+  network.
+- Viewers, and you with the dashboard, use `https://` and port 8443. With the server's own certificate, browsers warn
+  first, and again after each restart.
+- `--sslMedia true` is needed: without it, films are redirected to the HTTP port, which viewers can't reach.
+- Leave out `--sslApi true`. It would stop commands from working over HTTP.
+
+`bindSsl` can also be one of the machine's addresses, to listen only there.
 
 ## Behind a reverse proxy
 
