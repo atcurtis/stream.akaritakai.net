@@ -47,12 +47,27 @@ Emoji from `emojisFile` are set again at every start, so change those in the fil
 | Tab | What it shows |
 |---|---|
 | Stream Status | What is playing, its position or countdown, whether chat is on, and the server's memory use, uptime and version |
-| Viewers | Everyone with the page open: address, nick, window size, whether the page is visible, full screen or muted, and their video quality, bandwidth and position |
+| Viewers | Everyone with the page open: address, nick, window size, whether the page is visible, full screen or muted, and their video quality, bandwidth, jitter, estimated position and offset; see below |
 | Server Log | The server's log as it happens |
 
-Someone who leaves stays on the Viewers tab for up to a minute.
+### Comparing viewers
 
-Everyone's position on the Viewers tab should be close together. One viewer lagging, with a low bandwidth, has a slow
+Each viewer's page reports once a second, but not all at the same moment, and some reports take longer to arrive. So
+the Viewers tab doesn't show the positions as they were reported. It shows an estimate of where each viewer is *now*,
+worked out for the same moment in every row, so you can compare the rows with each other. Viewers whose clocks are
+wrong are estimated correctly too.
+
+| Column | What it means |
+|---|---|
+| Position | Where the viewer's playback is now, as an estimate. Blank if they aren't playing, or if their browser doesn't report it, as with Safari's own player. |
+| Offset | How far that is ahead of (`+`) or behind (`-`) where the stream should be. Blank for a live stream, or when nothing is running. |
+| Jitter | How much longer than the quickest one the viewer's recent reports took to arrive: the average, and the worst. High jitter means an uneven connection, and a less exact estimate. Blank until there are enough reports to tell. |
+
+Everyone's offset should be small and about the same. A slow connection to the server makes a viewer look slightly
+further behind than they are, usually by a fraction of a second. One viewer lagging, with a low bandwidth, has a slow
 connection; everyone lagging points to the server or its connection.
+
+If a viewer's reports stop, their position moves on for 3 seconds and then stands still. Someone who leaves stays on
+the Viewers tab for up to a minute.
 
 The **Scheduling** and **Script** tabs have their own pages: [Scheduling](scheduling.md) and [Scripting](scripting.md).

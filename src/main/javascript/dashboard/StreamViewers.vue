@@ -11,8 +11,9 @@
       <th style="width: 15em">Stream Muted</th>
       <th style="width: 25em">Quality</th>
       <th style="width: 25em">Bandwidth</th>
+      <th style="width: 25em" title="How unevenly the viewer's reports arrive: on average, and at worst">Jitter</th>
       <th style="width: 25em">Position</th>
-      <th style="width: 25em">Offset</th>
+      <th style="width: 25em" title="How far ahead (+) or behind (-) of where the stream should be">Offset</th>
     </tr>
     <template v-for="t in telemetry">
       <tr>
@@ -28,8 +29,9 @@
           ? Math.round(t.request.clientBandwidth / 1000000) + " Mbps"
           : Math.round(t.request.clientBandwidth / 1000) + " Kbps")
           : "" }}</td>
+        <td style="white-space: nowrap">{{ formatJitter(t) }}</td>
         <td>{{ t.request.videoPosition ? formatTime(t.request.videoPosition) : "" }}</td>
-        <td>{{ t.request.currentTime ? formatTime(t.request.currentTime) : "" }}</td>
+        <td style="white-space: nowrap">{{ formatOffset(t.request) }}</td>
       </tr>
     </template>
     </tbody>
@@ -40,6 +42,7 @@
   import {mapGetters, mapState} from 'vuex';
   import axios from 'axios';
   import {Duration} from 'luxon';
+  import {playbackOffset} from '../playback';
 
   export default {
     name: 'stream-viewers',
@@ -50,6 +53,7 @@
     },
     computed: {
       ...mapState('apiKey', ['apiKey']),
+      ...mapState(['stream']),
       needApiKey() {
         return this.apiKey == null || this.apiKey.length === 0;
       },
@@ -58,6 +62,16 @@
       formatTime(seconds) {
         const duration = Duration.fromMillis(1000 * seconds);
         return duration.toFormat('hh:mm:ss.SSS');
+      },
+      formatJitter({avgJitter, maxJitter}) {
+        if (avgJitter == null || maxJitter == null) {
+          return ""; // not known, which isn't the same as none
+        }
+        return Math.round(avgJitter * 1000) + " ms (max " + Math.round(maxJitter * 1000) + ")";
+      },
+      formatOffset({videoPosition, timestamp}) {
+        const offset = playbackOffset(this.stream, videoPosition, timestamp);
+        return offset === null ? "" : (offset < 0 ? "-" : "+") + Math.abs(offset).toFixed(2) + " s";
       }
     },
     mounted() {
