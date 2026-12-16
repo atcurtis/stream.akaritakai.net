@@ -7,6 +7,8 @@ import net.akaritakai.stream.models.chat.ChatMessageType;
 import net.akaritakai.stream.models.chat.ChatTarget;
 import net.akaritakai.stream.models.chat.request.ChatSendRequest;
 
+import java.util.Set;
+
 public class Ip implements ChatCommand {
     @Override
     public String command() {
@@ -21,8 +23,8 @@ public class Ip implements ChatCommand {
                         .nickname("\uD83E\uDD16")
                         .source(Util.ANY)
                         .build(),
-                ChatTarget.builder()
-                        .uuid(request.getUuid())
-                        .build());
+                request.getUuid() != null
+                        ? ChatTarget.builder().uuid(request.getUuid()).build()
+                        : ChatTarget.builder().clients(Set.of()).build()); // from the API or a job: show nobody
     }
 }

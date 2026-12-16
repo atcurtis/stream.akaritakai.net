@@ -33,11 +33,12 @@
       };
     },
     computed: {
-      ...mapState('chat', ['epoch', 'position']), // epoch and position comprise a sequence (see 'ChatSequence')
+      ...mapState('chat', ['epoch', 'position', 'statuses']), // epoch and position comprise a sequence (see 'ChatSequence')
       messageSequence() { // watchable object to trigger changes to the list of messages
         return {
           epoch: this.epoch,
-          position: this.position
+          position: this.position,
+          statuses: this.statuses
         }
       }
     },

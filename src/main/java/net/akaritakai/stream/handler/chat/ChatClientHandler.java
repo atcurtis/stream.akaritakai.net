@@ -12,8 +12,10 @@ import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.ServerWebSocket;
 import io.vertx.ext.web.RoutingContext;
+import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.chat.ChatHistory;
 import net.akaritakai.stream.chat.ChatManagerMBean;
+import net.akaritakai.stream.chat.NickRegistry;
 import net.akaritakai.stream.handler.Util;
 import net.akaritakai.stream.models.chat.ChatMessage;
 import net.akaritakai.stream.models.chat.ChatMessageType;
@@ -44,27 +46,29 @@ public class ChatClientHandler implements Handler<RoutingContext> {
   private static final int MAX_MESSAGE_LENGTH = 32768;
 
   private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
-  /** How long a nick stays held after its client's last connection closes. */
-  private static final long NICK_GRACE_MS = 60_000;
-
   private static final Pattern COMMAND_REGEXP = Pattern.compile("^/[a-zA-Z][a-zA-Z0-9_\\-]+(\\s+.*|)$");
 
   private final Vertx _vertx;
   private final ChatManagerMBean _chat;
   private final Set<ServerWebSocket> _sockets = ConcurrentHashMap.newKeySet();
   private final WeakHashMap<ServerWebSocket, ClientInfo> _clientInfoMap = new WeakHashMap<>();
-  private final NickRegistry _nicks = new NickRegistry(NICK_GRACE_MS, System::currentTimeMillis);
+  private final NickRegistry _nicks;
+  private final CheckAuth _checkAuth;
 
   private static class ClientInfo {
     final UUID uuid = UUID.randomUUID();
     InetAddress source;
     String nickname;
     /** Who holds nicks for this connection: the tab's client id, or this connection. */
-    String owner;
+    volatile String owner;
+    /** Null until the connection has offered an API key. It gets one try, so that guessing is slow. */
+    volatile Boolean admin;
   }
 
-  public ChatClientHandler(Vertx vertx, ObjectName chat) {
+  public ChatClientHandler(Vertx vertx, ObjectName chat, NickRegistry nicks, CheckAuth checkAuth) {
     _vertx = vertx;
+    _nicks = nicks;
+    _checkAuth = checkAuth;
     _chat = Utils.beanProxy(chat, ChatManagerMBean.class);
     _chat.addNotificationListener(((notification, handback) -> {
       assert this == handback;
@@ -125,6 +129,9 @@ public class ChatClientHandler implements Handler<RoutingContext> {
             ClientInfo info = clientInfo(socket);
             ChatStatusResponse status = _chat.joinChat(chatJoinRequest);
             bindOwner(info, chatJoinRequest.getClientId());
+            if (chatJoinRequest.getKey() != null && info.admin == null) {
+              info.admin = _checkAuth.isAuthorizedRequest(chatJoinRequest);
+            }
             String nickname = chatJoinRequest.getNickname();
             boolean nickInUse = nickname != null && !nickname.isBlank() && !_nicks.claim(info.owner, nickname);
             info.nickname = nickInUse ? null : nickname;
@@ -156,6 +163,7 @@ public class ChatClientHandler implements Handler<RoutingContext> {
                     .nickname(nickname)
                     .message(origRequest.getMessage())
                     .source(clientInfo.source)
+                    .clientId(clientInfo.owner)
                     .uuid(clientInfo.uuid)
                     .build();
             _vertx.executeBlocking(() -> {
@@ -217,77 +225,50 @@ public class ChatClientHandler implements Handler<RoutingContext> {
   }
 
   public void onStatus(ChatStatusResponse status) {
-    try {
-      // check if we need to do target filtering
-      if (hasTargetFilters(status.getMessages())) {
-        _sockets.forEach(socket -> _vertx.runOnContext(event ->
-        {
-          try {
-            socket.writeTextMessage(filterChatStatusResponse(status, clientInfo(socket)));
-          } catch (JsonProcessingException e) {
-            LOG.warn("Serialization error", e);
-          }
-        }));
-
-      } else {
-        String response = OBJECT_MAPPER.writeValueAsString(status);
-        _sockets.forEach(socket -> _vertx.runOnContext(event -> socket.writeTextMessage(response)));
+    _sockets.forEach(socket -> _vertx.runOnContext(event -> {
+      try {
+        socket.writeTextMessage(filterChatStatusResponse(status, clientInfo(socket)));
+      } catch (Exception e) {
+        LOG.warn("Unable to send status update to a client", e);
       }
-    } catch (Exception e) {
-      LOG.error("Unable to send status update to clients", e);
-    }
+    }));
   }
 
-  public void onMessage(ChatMessageResponse message) {
+  public void onMessage(ChatMessageResponse response) {
+    ChatMessage message = response.getMessage();
     try {
+      String forViewers = OBJECT_MAPPER.writeValueAsString(deliver(message, false));
+      String forAdmins = OBJECT_MAPPER.writeValueAsString(deliver(message, true));
       _sockets.forEach(socket -> _vertx.runOnContext(event -> {
-        if (checkTargetFilter(message.getMessage().getTarget(), socket)) {
-          try {
-            socket.writeTextMessage(OBJECT_MAPPER.writeValueAsString(message));
-          } catch (JsonProcessingException e) {
-            LOG.warn("Serialization error", e);
-          }
+        ClientInfo info = clientInfo(socket);
+        if (checkTargetFilter(message.getTarget(), info)) {
+          socket.writeTextMessage(isAdmin(info) ? forAdmins : forViewers);
         }
       }));
     } catch (Exception e) {
-      LOG.error("Unable to send status update to clients", e);
+      LOG.error("Unable to send message to clients", e);
     }
   }
 
-  private boolean hasTargetFilters(Collection<ChatMessage> messages) {
-    return messages != null && messages.stream().anyMatch(chatMessage -> chatMessage.getTarget() != null);
+  private static ChatMessageResponse deliver(ChatMessage message, boolean admin) {
+    return ChatMessageResponse.builder().message(message.forDelivery(admin)).build();
+  }
+
+  private static boolean isAdmin(ClientInfo info) {
+    return Boolean.TRUE.equals(info.admin);
   }
 
   private String filterChatStatusResponse(ChatStatusResponse status, ClientInfo clientInfo) throws JsonProcessingException {
-    if (status.getMessages() != null && hasTargetFilters(status.getMessages())) {
+    if (status.getMessages() != null) {
       status = ChatStatusResponse.builder()
               .enabled(status.isEnabled())
               .sequence(status.getSequence())
               .messages(status.getMessages().stream()
                       .filter(chatMessage -> checkTargetFilter(chatMessage.getTarget(), clientInfo))
-                      .map(chatMessage -> {
-                        if (chatMessage.getTarget() != null) {
-                          return ChatMessage.builder()
-                                  .sequence(chatMessage.getSequence())
-                                  .messageType(chatMessage.getMessageType())
-                                  .message(chatMessage.getMessage())
-                                  .nickname(chatMessage.getNickname())
-                                  .timestamp(chatMessage.getTimestamp())
-                                  .source(chatMessage.getSource())
-                                  .build();
-                        } else {
-                          return chatMessage;
-                        }
-                      }).toList()).build();
+                      .map(chatMessage -> chatMessage.forDelivery(isAdmin(clientInfo)))
+                      .toList()).build();
     }
     return OBJECT_MAPPER.writeValueAsString(status);
-  }
-
-  private boolean checkTargetFilter(ChatTarget target, ServerWebSocket socket) {
-    if (target != null) {
-      return checkTargetFilter(target, clientInfo(socket));
-    }
-    return true;
   }
 
   private boolean checkTargetFilter(ChatTarget target, ClientInfo clientInfo) {
@@ -297,7 +278,8 @@ public class ChatClientHandler implements Handler<RoutingContext> {
         return false;
       }
 
-      if (target.getNickname() != null && (clientInfo.nickname == null || !target.getNickname().contains(clientInfo.nickname))) {
+      String owner = clientInfo.owner;
+      if (target.getClients() != null && (owner == null || !target.getClients().contains(owner))) {
         return false;
       }
 

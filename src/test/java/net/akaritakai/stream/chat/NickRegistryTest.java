@@ -1,6 +1,8 @@
-package net.akaritakai.stream.handler.chat;
+package net.akaritakai.stream.chat;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.concurrent.atomic.AtomicLong;
@@ -81,5 +83,29 @@ public class NickRegistryTest {
     assertTrue(nicks.claim("a", "Alicia"));
     assertTrue(nicks.claim("b", "Alice"));
     assertFalse(nicks.claim("b", "Alicia"));
+  }
+
+  @Test
+  public void theHolderIsFoundIgnoringCaseAndFollowsTheNick() {
+    assertNull(nicks.holder("Alice"));
+    nicks.connected("a");
+    nicks.connected("b");
+    nicks.claim("a", "Alice");
+    assertEquals("a", nicks.holder("aLICE"));
+    nicks.claim("a", "Alicia");
+    assertNull(nicks.holder("Alice"));
+    nicks.claim("b", "Alice");
+    assertEquals("b", nicks.holder("Alice"));
+  }
+
+  @Test
+  public void aHolderWhoLeftIsFoundOnlyWhileTheNickIsKept() {
+    nicks.connected("a");
+    nicks.claim("a", "Alice");
+    nicks.disconnected("a");
+    now.addAndGet(59_000);
+    assertEquals("a", nicks.holder("Alice"));
+    now.addAndGet(2_000);
+    assertNull(nicks.holder("Alice"));
   }
 }

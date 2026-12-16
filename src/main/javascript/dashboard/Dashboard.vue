@@ -192,7 +192,8 @@
       }
       establishStreamListener();
 
-      // establish chat listener
+      // establish chat listener. It has no nick; the key lets it see the addresses that messages came from.
+      let chatSocket = null;
       function establishChatListener() {
         const url = new URL('/chat', window.location.href);
         url.protocol = url.protocol.replace('http', 'ws');
@@ -205,14 +206,16 @@
             dashboard.$store.dispatch('chat/onStatus', response);
           }
         };
+        chatSocket = socket;
         socket.onopen = function() {
-          socket.send(JSON.stringify({requestType: "join"}));
+          socket.send(JSON.stringify({requestType: "join", key: dashboard.apiKey || undefined}));
         };
         socket.onclose = function() {
           setTimeout(establishChatListener, 100);
         };
       }
       establishChatListener();
+      this.$watch('apiKey', () => chatSocket.close()); // a connection can offer only one key, so start again
     },
     methods: {
       alwaysTrue() {

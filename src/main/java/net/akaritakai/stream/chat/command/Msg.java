@@ -7,6 +7,7 @@ import net.akaritakai.stream.models.chat.ChatMessageType;
 import net.akaritakai.stream.models.chat.ChatTarget;
 import net.akaritakai.stream.models.chat.request.ChatSendRequest;
 
+import java.util.HashSet;
 import java.util.Set;
 
 public class Msg implements ChatCommand {
@@ -25,11 +26,26 @@ public class Msg implements ChatCommand {
                             .nickname("\uD83E\uDD16")
                             .source(Util.ANY)
                             .build(),
-                    ChatTarget.builder()
-                            .uuid(request.getUuid())
-                            .build());
+                    toSender(request));
         }
 
+        // Found now, because somebody else may have the nick by the time the message is read
+        String recipient = response.holder(target[0]);
+        if (recipient == null) {
+            return response.send(ChatSendRequest.builder()
+                            .messageType(ChatMessageType.TEXT)
+                            .message("Nobody is using the nick " + target[0])
+                            .nickname("\uD83E\uDD16")
+                            .source(Util.ANY)
+                            .build(),
+                    toSender(request));
+        }
+
+        Set<String> clients = new HashSet<>();
+        clients.add(recipient);
+        if (request.getClientId() != null) { // the API and jobs have none
+            clients.add(request.getClientId());
+        }
         return response.send(ChatSendRequest.builder()
                         .messageType(ChatMessageType.TEXT)
                         .message(target[1])
@@ -37,7 +53,14 @@ public class Msg implements ChatCommand {
                         .source(request.getSource())
                         .build(),
                 ChatTarget.builder()
-                        .nickname(Set.of(target[0], request.getNickname()))
+                        .clients(clients)
                         .build());
+    }
+
+    /** A reply for the sender alone. Nobody sees it if the command came from the API or a job. */
+    private static ChatTarget toSender(ChatSendRequest request) {
+        return request.getUuid() != null
+                ? ChatTarget.builder().uuid(request.getUuid()).build()
+                : ChatTarget.builder().clients(Set.of()).build();
     }
 }

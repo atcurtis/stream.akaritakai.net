@@ -5,6 +5,7 @@ const state = {
   enabled: false,
   epoch: 0, // (helps trigger map changes)
   position: 0, // (helps trigger map changes)
+  statuses: 0, // (helps trigger map changes: a status can replace messages we have, with the same epoch and position)
   messages: new Map(), // map of long (position) -> ChatMessage
   sendQueue: [] // list of strings (chat message text)
 };
@@ -33,6 +34,7 @@ const mutations = {
   onStatus(state, statusResponse) {
     // Expected: status is a 'ChatStatusResponse' object
     const status = statusResponse;
+    state.statuses++;
     if (status.enabled === true) { // Chat has been enabled or reset
       state.enabled = true;
       if (status.sequence.epoch === state.epoch) { // This status applies to our current epoch
