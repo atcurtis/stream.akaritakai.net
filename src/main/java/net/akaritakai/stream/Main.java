@@ -288,6 +288,18 @@ public class Main {
         }
     }
 
+    /** The class path folder with the web pages. */
+    static String webRoot(ConfigData config) {
+        return Optional.ofNullable(config.getWebRootDir())
+                .filter(value -> !value.isBlank())
+                .orElse("/webroot");
+    }
+
+    /** Whether the server needs mediaRootDir but doesn't have it. It doesn't need it if films are listed in S3. */
+    static boolean isMediaRootDirMissing(ConfigData config) {
+        return config.getMediaRootDir() == null && (config.isDevelopment() || !config.isAwsDirectory());
+    }
+
     public static void main(String[] args) throws Exception {
         TouchTimer startTimer = new TouchTimer();
         Main main = new Main();
@@ -362,6 +374,12 @@ public class Main {
     private void main0(TouchTimer startTimer,
                       CompletableFuture<Void> shutdown, Stack<ShutdownAction> shutdownActions) throws Exception {
         final ConfigData config = opt.config;
+
+        if (isMediaRootDirMissing(config)) {
+            LOG.error("mediaRootDir is missing from the configuration: set it to the folder that holds your films");
+            shutdown.complete(null);
+            return;
+        }
 
         startTimer.touch("BackupDatabase");
         DatabaseBackup databaseBackup = DatabaseBackup.create(java.nio.file.Path.of(DB_FILE), java.time.Clock.systemDefaultZone());
@@ -471,7 +489,7 @@ public class Main {
         }
 
         Optional.of(new StaticResourceHandler(vertx.getOrCreateContext())
-                        .setWebRoot(config.getWebRootDir())
+                        .setWebRoot(webRoot(config))
                         .setCachingEnabled(true)
                         .setCacheEntryTimeout(TimeUnit.HOURS.toMillis(2))
                         .setMaxAgeSeconds(TimeUnit.HOURS.toSeconds(2))
