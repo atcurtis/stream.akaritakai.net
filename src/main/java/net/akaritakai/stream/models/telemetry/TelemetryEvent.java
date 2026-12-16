@@ -20,6 +20,13 @@ public class TelemetryEvent {
   TelemetryEventRequest request;
   @JsonInclude(Include.NON_NULL) @JsonSerialize(converter = InetAddressToStringConverter.class) InetAddress ipAddress;
 
+  /**
+   * How much longer than the fastest recent packet the others took to arrive, in seconds: on average, and at
+   * most. Null until there are enough packets to tell.
+   */
+  @JsonInclude(Include.NON_NULL) Double avgJitter;
+  @JsonInclude(Include.NON_NULL) Double maxJitter;
+
   @JsonPOJOBuilder(withPrefix = "")
   public static class TelemetryEventBuilder implements TelemetryEventBuilderMixin {
   }

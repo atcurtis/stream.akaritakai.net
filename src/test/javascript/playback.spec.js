@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {choosePreloadLead, expectedPosition, isRunning, shouldPreload, shouldReload} from '../../main/javascript/playback.js';
+import {choosePreloadLead, expectedPosition, isRunning, playbackOffset, shouldPreload, shouldReload} from '../../main/javascript/playback.js';
 
 const START = 1_000_000;
 const LEAD = 30_000;
@@ -59,4 +59,23 @@ test('reloadsAtTheStartOnlyWhenNothingIsBufferedAndLoadingFailedOrStalled', () =
   assert.equal(shouldReload({buffered: false, failed: false, loadingMs: 10_001}), true);
   assert.equal(shouldReload({buffered: false, failed: false, loadingMs: 10_000}), false);
   assert.equal(shouldReload({buffered: true, failed: true, loadingMs: 40_000}), false);
+});
+
+test('offsetIsHowFarAheadOrBehindAViewerIs', () => {
+  const now = START + 10_000;
+  assert.equal(playbackOffset(recorded, 10, now), 0);
+  assert.equal(playbackOffset(recorded, 8.5, now), -1.5);
+  assert.equal(playbackOffset(recorded, 10.25, now), 0.25);
+  assert.equal(playbackOffset({...recorded, seekTime: 5000}, 15, now), 0);
+});
+
+test('thereIsNoOffsetWithoutAPositionToCompare', () => {
+  const now = START + 10_000;
+  assert.equal(playbackOffset(recorded, null, now), null);
+  assert.equal(playbackOffset(recorded, undefined, now), null);
+  assert.equal(playbackOffset(recorded, 10, null), null);
+  assert.equal(playbackOffset({...recorded, live: true}, 10, now), null);
+  assert.equal(playbackOffset({...recorded, status: 'PAUSE'}, 10, now), null);
+  assert.equal(playbackOffset(recorded, 0, START - 1), null);
+  assert.equal(playbackOffset(recorded, 60, START + 60_000), null);
 });

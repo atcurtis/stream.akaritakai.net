@@ -213,6 +213,7 @@
 
       // Handle updating quality info
       this.player.on('progress', this.reportQuality);
+      this.$root.$on('telemetry', this.reportQuality);
       this.player.on('volumechange', () => {
         if (this.started) {
           this.$store.dispatch('stream/updateMutedInfo', {
@@ -285,6 +286,8 @@
       this.playStream();
     },
     beforeDestroy() {
+      this.$root.$off('telemetry', this.reportQuality);
+
       // Stream is paused/stopped/not started yet, and our content is about to be disposed
 
       // Dispose of the player (causes the video to stop and the HTML video tag to be destroyed)
@@ -376,8 +379,7 @@
           this.$store.dispatch('stream/updateQualityInfo', {
             quality: quality(),
             bandwidth: bandwidth(),
-            position: position(),
-            now: this.time
+            position: position()
           });
         } catch (_) {
           // No support for hls.js
