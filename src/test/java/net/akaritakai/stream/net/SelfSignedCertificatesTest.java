@@ -14,6 +14,7 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
 import java.io.ByteArrayInputStream;
+import java.net.InetAddress;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPublicKey;
@@ -85,20 +86,34 @@ public class SelfSignedCertificatesTest {
     public void hostnameIsTheBindAddressWhenThatIsAName() {
         assertEquals("stream.example.com", SelfSignedCertificates.hostnameFor("stream.example.com", address -> {
             throw new AssertionError("looked up " + address);
-        }));
+        }, () -> "machine"));
     }
 
     @Test
     public void hostnameComesFromAReverseLookupWhenBoundToAnIpAddress() {
         assertEquals("name-of-192.0.2.7",
-                SelfSignedCertificates.hostnameFor("192.0.2.7", address -> "name-of-" + address.getHostAddress()));
-        assertEquals("v6.example.com", SelfSignedCertificates.hostnameFor("2001:db8::7", address -> "v6.example.com"));
+                SelfSignedCertificates.hostnameFor("192.0.2.7", address -> "name-of-" + address.getHostAddress(),
+                        () -> "machine"));
+        assertEquals("v6.example.com",
+                SelfSignedCertificates.hostnameFor("2001:db8::7", address -> "v6.example.com", () -> "machine"));
     }
 
     @Test
-    public void hostnameIsLocalhostWhenBoundToEveryAddress() {
-        assertEquals("localhost", SelfSignedCertificates.hostnameFor("0.0.0.0", address -> "wrong"));
-        assertEquals("localhost", SelfSignedCertificates.hostnameFor("::", address -> "wrong"));
+    public void hostnameIsTheMachinesOwnWhenBoundToEveryAddress() {
+        assertEquals("machine", SelfSignedCertificates.hostnameFor("0.0.0.0", address -> "wrong", () -> "machine"));
+        assertEquals("machine", SelfSignedCertificates.hostnameFor("::", address -> "wrong", () -> "machine"));
+    }
+
+    /** A lookup that finds no name returns the address, as InetAddress.getCanonicalHostName does. */
+    @Test
+    public void hostnameIsLocalhostWhenBoundToALoopbackAddressWithNoName() {
+        assertEquals("localhost",
+                SelfSignedCertificates.hostnameFor("127.0.0.9", InetAddress::getHostAddress, () -> "machine"));
+        assertEquals("localhost",
+                SelfSignedCertificates.hostnameFor("127.1.2.3", InetAddress::getHostAddress, () -> "machine"));
+        assertEquals("mapped", SelfSignedCertificates.hostnameFor("127.0.0.9", address -> "mapped", () -> "machine"));
+        assertEquals("192.0.2.7",
+                SelfSignedCertificates.hostnameFor("192.0.2.7", InetAddress::getHostAddress, () -> "machine"));
     }
 
     private static X509Certificate parse(PemKeyCertOptions options) throws Exception {

@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigInteger;
 import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Generates the throwaway certificate that the https server uses. */
 public final class SelfSignedCertificates {
@@ -38,21 +40,35 @@ public final class SelfSignedCertificates {
 
     /**
      * Returns the hostname to put in the certificate of a server that listens on {@code bind}: the name itself, or the
-     * result of a reverse lookup if it is an IP address. An address with no name is returned as it is.
+     * result of a reverse lookup if it is an IP address. An address with no name is returned as it is, except that
+     * a loopback address becomes localhost. If the server listens on every address, this is the machine's hostname.
      */
     public static String hostnameFor(String bind) {
-        return hostnameFor(bind, InetAddress::getCanonicalHostName);
+        return hostnameFor(bind, InetAddress::getCanonicalHostName, SelfSignedCertificates::machineName);
     }
 
-    static String hostnameFor(String bind, Function<InetAddress, String> reverseLookup) {
+    static String hostnameFor(String bind, Function<InetAddress, String> reverseLookup, Supplier<String> machineName) {
         InetAddress address;
         try {
             address = InetAddress.ofLiteral(bind);
         } catch (IllegalArgumentException e) {
             return bind; // already a name
         }
-        // 0.0.0.0 and :: mean every address, so there is no single name to look up.
-        return address.isAnyLocalAddress() ? "localhost" : reverseLookup.apply(address);
+        // 0.0.0.0 and :: mean every address, so use the machine's own name.
+        if (address.isAnyLocalAddress()) {
+            return machineName.get();
+        }
+        String name = reverseLookup.apply(address);
+        boolean unnamed = name.equals(address.getHostAddress());
+        return unnamed && address.isLoopbackAddress() ? "localhost" : name;
+    }
+
+    private static String machineName() {
+        try {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (UnknownHostException e) {
+            return "localhost"; // the machine can't resolve its own hostname
+        }
     }
 
     /** Returns a new key and certificate for {@code hostname}. Both are kept in memory, never written to disk. */
