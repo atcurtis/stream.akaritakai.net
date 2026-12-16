@@ -114,7 +114,7 @@ pieces with `+`, wrap it in `String(...)`, or use `interpolate`.
 chat.isEnabled()
 chat.enableChat();
 chat.clearChat();
-telemetry.size()                        // roughly how many people have the page open
+telemetry.size()                        // how many people have the page open; see below
 discord.post('The film starts soon!');  // needs discordWebhookUrl; at most 2000 characters
 ```
 
@@ -133,6 +133,10 @@ chat.sendMessage(chat.chatSendRequestBuilder()
 Write the class's full name, as here. The short name `ChatMessageType` exists, but `ChatMessageType.TEXT` is
 `undefined`. If you store the class in a variable, give the variable a different name, such as `ChatTypes`. Unlike the
 ChatSend job, this stops the script with an error if chat is off.
+
+`telemetry.size()` is the number that `/online` gives. Viewers aren't removed the moment they leave: each one expires
+a minute after their browser last reported in. Expired viewers are cleared out as other viewers report, so when few or
+none are left, the number can stay too high for longer.
 
 `discord.post` returns `false` if no webhook is configured, and stops the script with an error if Discord refuses the
 message.

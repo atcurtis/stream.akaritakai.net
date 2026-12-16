@@ -13,6 +13,10 @@ Build Instructions
 
 (note, bin packages are currently broken. Will investigate)
 
+The version that the server reports, on the dashboard and in the `/version` chat command, ends with the commit and the
+branch it was built from. In a [linked worktree](https://git-scm.com/docs/git-worktree), both are those of the main
+folder, not the worktree's own.
+
 Runtime Dependencies
 --------------------
 The `JAVA_HOME` environment variable should point to a Java 25 JRE or JDK.

@@ -50,6 +50,8 @@ Emoji from `emojisFile` are set again at every start, so change those in the fil
 | Viewers | Everyone with the page open: address, nick, window size, whether the page is visible, full screen or muted, and their video quality, bandwidth and position |
 | Server Log | The server's log as it happens |
 
+Someone who leaves stays on the Viewers tab for up to a minute.
+
 Everyone's position on the Viewers tab should be close together. One viewer lagging, with a low bandwidth, has a slow
 connection; everyone lagging points to the server or its connection.
 
