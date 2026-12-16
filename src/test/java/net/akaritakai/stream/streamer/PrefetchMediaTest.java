@@ -1,7 +1,9 @@
 package net.akaritakai.stream.streamer;
 
 import io.lindstrom.m3u8.model.MediaSegment;
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
+import io.vertx.core.http.HttpClient;
 import net.akaritakai.stream.UnitTests;
 import net.akaritakai.stream.config.ConfigData;
 import org.junit.After;
@@ -10,6 +12,8 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +73,39 @@ public class PrefetchMediaTest {
 
         RuntimeException e = assertThrows(RuntimeException.class, () -> prefetcher.prefetch(missing, null));
         assertTrue("should name the status: " + e.getMessage(), e.getMessage().contains("404"));
+    }
+
+    /** On a busy machine, a response can be complete before the thread that asked for it gets any further. */
+    @Test
+    public void aResponseThatArrivesBeforeTheCallerGoesOnIsStillRead() throws Exception {
+        HttpClient client = slowCaller(HttpClient.class, vertx.createHttpClient());
+        prefetcher = new PrefetchMedia(vertx, ConfigData.builder().port(1).proxyReadAhead(1).build(), Map.of(),
+                client, client);
+
+        prefetcher.prefetch(server.masterUrl(), null);
+
+        Set<String> expected = Set.of("/media/v0/seg0.ts", "/media/v1/seg0.ts");
+        assertEquals(expected, server.awaitSegments(expected));
+    }
+
+    /** Wraps target so that the calling thread stalls after each step it adds to one of its futures. */
+    private static <T> T slowCaller(Class<T> type, T target) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> {
+            Object result;
+            try {
+                result = method.invoke(target, args);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+            if (!(result instanceof Future<?> future)) {
+                return result;
+            }
+            if (target instanceof Future<?>) {
+                Thread.sleep(100);
+                return result;
+            }
+            return slowCaller(Future.class, future);
+        }));
     }
 
     private static List<MediaSegment> tenSecondSegments(int n) {
