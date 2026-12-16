@@ -44,7 +44,7 @@
         </div>
         <div class="form-group">
           <label for="startStartAt" class="form-label">Start At</label>
-          <input v-model="form.start.startAt" type="text" class="form-control max50w" id="startStartAt" placeholder="(Optional) The time to start at as [hh:mm a] (e.g. '03:45 pm')">
+          <input v-model="form.start.startAt" type="text" class="form-control max50w" id="startStartAt" placeholder="(Optional) The time to start at as 24-hour [hh:mm] (e.g. 09:00 or 21:00)">
         </div>
         <div class="form-group">
           <label for="startDelay" class="form-label">Delay</label>
@@ -84,7 +84,7 @@
         </div>
         <div class="form-group">
           <label for="resumeStartAt" class="form-label">Start At</label>
-          <input v-model="form.resume.startAt" type="text" class="form-control max50w" id="resumeStartAt" placeholder="(Optional) The time to start at as [hh:mm a] (e.g. '03:45 pm')">
+          <input v-model="form.resume.startAt" type="text" class="form-control max50w" id="resumeStartAt" placeholder="(Optional) The time to start at as 24-hour [hh:mm] (e.g. 09:00 or 21:00)">
         </div>
         <div class="form-group">
           <label for="resumeDelay" class="form-label">Delay</label>
@@ -130,8 +130,8 @@
 <script>
   import {mapGetters, mapState} from 'vuex';
   import videojs from 'video.js/core';
-  import { DateTime } from 'luxon';
   import axios from 'axios';
+  import {parseStartAt} from './startAt.js';
 
   export default {
     name: 'stream-status',
@@ -263,13 +263,17 @@
         this.$store.dispatch('apiKey/set', ''); // clear the api key
       },
       startStream() {
+        const startAt = this.readStartAt(this.form.start.startAt);
+        if (startAt === undefined) {
+          return;
+        }
         this.form.start.inProgress = true;
         axios.post('/stream/start', {
           key: this.apiKey,
           name: this.form.start.name,
           seekTime: this.convertSeekTime(this.form.start.seekTime),
           delay: this.convertDelay(this.form.start.delay),
-          startAt: this.convertStartAt(this.form.start.startAt)
+          startAt
         }).then(response => {
           this.showResult(true, response.data);
           this.form.start.inProgress = false;
@@ -299,12 +303,16 @@
         })
       },
       resumeStream() {
+        const startAt = this.readStartAt(this.form.resume.startAt);
+        if (startAt === undefined) {
+          return;
+        }
         this.form.resume.inProgress = true;
         axios.post('/stream/resume', {
           key: this.apiKey,
           delay: this.convertDelay(this.form.resume.delay),
           seekTime: this.convertSeekTime(this.form.resume.seekTime),
-          startAt: this.convertStartAt(this.form.resume.startAt)
+          startAt
         }).then(response => {
           this.showResult(true, response.data);
           this.form.resume.inProgress = false;
@@ -381,15 +389,14 @@
         }
         return seconds * 1000;
       },
-      convertStartAt(startAtStr) {
-        if (startAtStr == null || startAtStr.length === 0) {
-          return null;
+      // Shows the mistake and returns undefined if the time can't be read
+      readStartAt(startAtStr) {
+        try {
+          return parseStartAt(startAtStr);
+        } catch (error) {
+          this.showResult(false, error.message);
+          return undefined;
         }
-        let dt = DateTime.fromFormat(startAtStr, ["h:mm a"]);
-        if (dt < DateTime.now()) {
-          dt.add(1, 'days');
-        }
-        return dt.toMillis();
       },
       liveOrDuration(metadata) {
         return metadata.live ? "LIVE" : videojs.time.formatTime(metadata.duration / 1000, 1)
