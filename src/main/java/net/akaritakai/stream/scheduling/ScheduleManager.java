@@ -197,6 +197,11 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     @Override
+    public void fireEvent(String event, Map<String, String> details) {
+        EventTriggers.fire(_scheduler, event, details);
+    }
+
+    @Override
     public StatusResponse getMetaData() throws SchedulerException {
         SchedulerMetaData metadata =  _scheduler.getMetaData();
         return StatusResponse.builder()
@@ -466,7 +471,7 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         SchedulerEvents.GLOBAL.attach(_scheduler);
         shutdownActions.add(_scheduler::shutdown);
         _scheduler.start();
-        triggerIfExists("start");
+        fireEvent(EventTriggers.SERVER_START, Map.of());
     }
 }
 

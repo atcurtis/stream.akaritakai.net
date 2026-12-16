@@ -29,6 +29,7 @@ import net.akaritakai.stream.models.chat.ChatTarget;
 import net.akaritakai.stream.models.chat.request.ChatJoinRequest;
 import net.akaritakai.stream.models.chat.request.ChatSendRequest;
 import net.akaritakai.stream.models.chat.response.ChatStatusResponse;
+import net.akaritakai.stream.scheduling.EventTriggers;
 import net.akaritakai.stream.scheduling.ScheduleManagerMBean;
 import net.akaritakai.stream.scheduling.Utils;
 import org.slf4j.Logger;
@@ -201,7 +202,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
       jobDataMap.put("message", request.getMessage());
       jobDataMap.put("source", Optional.ofNullable(request.getSource()).map(InetAddress::getHostAddress).orElse(null));
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .triggerIfExists("Message", "Chat", jobDataMap);
+              .fireEvent(EventTriggers.CHAT_MESSAGE, jobDataMap);
     }
   }
 
@@ -217,7 +218,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "disableChat", "History", ChatHistory.class.getName(), oldHistory, null);
       sendNotification(n);
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-                      .triggerIfExists("disableChat", "Chat");
+                      .fireEvent(EventTriggers.CHAT_DISABLE, Map.of());
     }
   }
 
@@ -234,7 +235,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "enableChat", "History", ChatHistory.class.getName(), oldHistory, newHistory);
       sendNotification(n);
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .triggerIfExists("enableChat", "Chat");
+              .fireEvent(EventTriggers.CHAT_ENABLE, Map.of());
     }
   }
 
@@ -251,7 +252,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "clearChat", "History", ChatHistory.class.getName(), oldHistory, newHistory);
       sendNotification(n);
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .triggerIfExists("clearChat", "Chat");
+              .fireEvent(EventTriggers.CHAT_CLEAR, Map.of());
     }
   }
 

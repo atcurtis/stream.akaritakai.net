@@ -33,6 +33,7 @@ import net.akaritakai.stream.models.stream.StreamStateType;
 import net.akaritakai.stream.models.stream.request.StreamResumeRequest;
 import net.akaritakai.stream.models.stream.request.StreamPrefetchRequest;
 import net.akaritakai.stream.models.stream.request.StreamStartRequest;
+import net.akaritakai.stream.scheduling.EventTriggers;
 import net.akaritakai.stream.scheduling.ScheduleManagerMBean;
 import net.akaritakai.stream.scheduling.Utils;
 import org.slf4j.Logger;
@@ -267,7 +268,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
       jobDataMap.put("endTime", Optional.ofNullable(state.getEndTime()).map(Instant::toString).orElse(null));
       jobDataMap.put("seekTime", Optional.ofNullable(state.getSeekTime()).map(Duration::toString).orElse(null));
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .triggerIfExists( "Stream", String.valueOf(state), jobDataMap);
+              .fireEvent(EventTriggers.STREAM_PREFIX + state.getStatus(), jobDataMap);
     }
   }
 
