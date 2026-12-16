@@ -42,6 +42,15 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v3
 
+    # The Java analysis builds with Maven too. The cache is saved by maven.yml.
+    - name: Restore Maven packages
+      if: matrix.language == 'java'
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository
+        key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        restore-keys: ${{ runner.os }}-maven-
+
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v2
