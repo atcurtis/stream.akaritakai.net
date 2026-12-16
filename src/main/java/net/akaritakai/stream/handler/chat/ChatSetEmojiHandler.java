@@ -4,6 +4,7 @@ import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import net.akaritakai.stream.CheckAuth;
+import net.akaritakai.stream.config.EmojiArguments;
 import net.akaritakai.stream.models.chat.request.ChatSetEmojisRequest;
 import org.apache.commons.lang3.Validate;
 
@@ -24,8 +25,8 @@ public class ChatSetEmojiHandler extends AbstractChatHandler<ChatSetEmojisReques
     Validate.notNull(request, "request cannot be null");
     Validate.notEmpty(request.getKey(), "key cannot be null/empty");
     Validate.notNull(request.getEmoji(), "emoji cannot be null/empty");
-    Validate.isTrue(request.getEmoji().getName().startsWith(":"), "name should start with colon");
-    Validate.isTrue(request.getEmoji().getName().endsWith(":"), "name should end with colon");
+    EmojiArguments.checkName(request.getEmoji().getName());
+    EmojiArguments.checkUrl(String.valueOf(request.getEmoji().getUrl()));
   }
 
   @Override

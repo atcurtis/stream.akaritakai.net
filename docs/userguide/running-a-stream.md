@@ -36,7 +36,7 @@ The **Chat Log** tab shows the messages. Hold the pointer over a time to see the
 
 ## Emojis
 
-On the **Emojis** tab you can add your own emoji: type a name with its colons, such as `:popcorn:`, and the address of
+On the **Emojis** tab you can add your own emoji: type a name with its colons and no spaces, such as `:popcorn:`, and the address of
 an image, then press **Update**. To change one, click it in the list and edit it. To remove one, click it and press
 **Delete**. They are shown 28 pixels high, so small square images look best.
 

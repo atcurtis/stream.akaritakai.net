@@ -29,6 +29,7 @@ import net.akaritakai.stream.chat.FortuneStore;
 import net.akaritakai.stream.config.Config;
 import net.akaritakai.stream.config.ConfigData;
 import net.akaritakai.stream.config.DurationArgumentType;
+import net.akaritakai.stream.config.EmojiArguments;
 import net.akaritakai.stream.config.InstantArgumentType;
 import net.akaritakai.stream.config.Options;
 import net.akaritakai.stream.config.ShutdownAction;
@@ -94,7 +95,7 @@ public class Main {
     private Executor shutdownExecutor = Runnable::run;
     private final Options opt = new Options();
 
-    private enum Command {
+    public enum Command {
         RUN,
         STREAM_START, STREAM_PREFETCH, STREAM_STOP, STREAM_PAUSE, STREAM_RESUME,
         CHAT_CLEAR, CHAT_ENABLE, CHAT_DISABLE, CHAT_WRITE, CHAT_CMD, CHAT_SETEMOJI,
@@ -227,9 +228,12 @@ public class Main {
         p = chat.addParser("cmd").setDefault("command", Command.CHAT_CMD);
         p.addArgument("nickname").dest("nickname");
         p.addArgument("TEXT").nargs("+").dest("text");
-        p = chat.addParser("setemoji").setDefault("command", Command.CHAT_SETEMOJI);
-        p.addArgument("emoji-name").dest("nickname");
-        p.addArgument("emoji-value").dest("emoji");
+        p = chat.addParser("setemoji").setDefault("command", Command.CHAT_SETEMOJI)
+                .description("Save a custom emoji");
+        p.addArgument("emoji-name").dest("nickname").type(EmojiArguments::name)
+                .help("such as wave or :wave:");
+        p.addArgument("emoji-value").dest("emoji").type(EmojiArguments::url)
+                .help("the web address of its picture");
         subparsers.addParser("health").setDefault("command", Command.HEALTH);
         subparsers.addParser("time").setDefault("command", Command.TIME);
         try {

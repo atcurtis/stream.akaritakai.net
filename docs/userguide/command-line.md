@@ -70,6 +70,7 @@ With both `--startAt` and `--delay`, the delay is added to the time.
 | `chat clear` | Deletes the messages and leaves chat on |
 | `chat write Host "Welcome to the show"` | Posts a message as Host |
 | `chat cmd Host /fortune` | Runs a chat command as Host |
+| `chat setemoji wave https://example.com/wave.png` | Saves the picture as the emoji `:wave:`, like the dashboard's [Emojis tab](running-a-stream.md#emojis) |
 
 ## If it fails
 
@@ -83,6 +84,3 @@ The exit status is 0 when the command worked. When it didn't, a long error appea
 | `response code: 409` | It doesn't fit what is going on, such as starting a film while one plays, or turning on chat that is on |
 | `unable to find valid certification path` | With `--sslApi true`: Java doesn't trust the server's [certificate](installing.md#https). With the one the server makes for itself, [use HTTP on the same machine](installing.md#https-for-others-http-for-yourself) instead. |
 | `FileNotFoundException` | No such film, or its `metadata.json` can't be read |
-
-The `chat setemoji` command is listed in the program's help but doesn't work in this version. Use the dashboard's
-[Emojis tab](running-a-stream.md#emojis).
