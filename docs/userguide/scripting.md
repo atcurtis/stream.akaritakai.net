@@ -115,7 +115,7 @@ pieces with `+`, wrap it in `String(...)`, or use `interpolate`.
 chat.isEnabled()
 chat.enableChat();
 chat.clearChat();
-telemetry.size()                        // how many people have the page open; see below
+telemetry.size()                        // how many tabs have the page open; see below
 discord.post('The film starts soon!');  // needs discordWebhookUrl; at most 2000 characters
 ```
 
@@ -136,7 +136,7 @@ Write the class's full name, as here. The short name `ChatMessageType` exists, b
 ChatSend job, this stops the script with an error if chat is off.
 
 `telemetry.size()` is the number that `/online` gives. Viewers aren't removed the moment they leave: each one expires
-a minute after their browser last reported in. Expired viewers are cleared out as other viewers report, so when few or
+a minute after their tab last reported in. Expired viewers are cleared out as other viewers report, so when few or
 none are left, the number can stay too high for longer.
 
 `discord.post` returns `false` if no webhook is configured, and stops the script with an error if Discord refuses the

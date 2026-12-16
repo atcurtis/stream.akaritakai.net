@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.function.LongSupplier;
 
 /**
- * Which chat client holds which nick, in memory only. A client (one browser, identified by an id
+ * Which chat client holds which nick, in memory only. A client (one browser tab, identified by an id
  * it sends, or one connection when it sends none) holds the nick it last used while it has an
  * open connection, and for a grace period after its last one closes, so a reload or a dropped
  * connection doesn't lose it. Nicks are compared ignoring case; a client holds one nick at a time.

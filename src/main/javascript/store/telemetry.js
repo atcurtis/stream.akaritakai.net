@@ -4,9 +4,7 @@ const state = {
 
 const mutations = {
   setId(state, newId) {
-    if (state.telemetryId === null) {
-      state.telemetryId = newId;
-    }
+    state.telemetryId = newId;
   }
 };
 

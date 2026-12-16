@@ -24,7 +24,7 @@ public class ChatSendRequest extends ChatRequest {
   String nickname;
   String message;
 
-  /** A random id the browser keeps, so its tabs and reconnects count as one client. */
+  /** A random id the browser tab keeps, so its reloads and reconnects count as one client. */
   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
   String clientId;
 

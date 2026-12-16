@@ -29,7 +29,8 @@ To join in, type a nick and press Enter. A nick:
 
 - is up to 25 letters, digits and underscores, and doesn't start with an underscore;
 - can't be one somebody else is using, ignoring upper and lower case. If you leave, yours is kept for you
-  for about a minute.
+  for about a minute;
+- belongs to one tab. A second tab needs a different nick, even in the same browser.
 
 Click the pencil beside your nick to change it. The arrow at the top of the chat hides it, and an arrow in
 the corner of the video brings it back.
@@ -51,7 +52,7 @@ Type these as a message. Only you see the reply, except where noted.
 | `/help` | Lists some of the commands |
 | `/me checks the ticket` | Shows everyone your text as a thought bubble |
 | `/msg Robin see you there` | Sends a message that only Robin and you see |
-| `/online` | Says how many people have the page open. Someone who leaves is still counted for about a minute, sometimes longer. |
+| `/online` | Says how many tabs have the page open, so someone with two counts twice. Someone who leaves is still counted for about a minute, sometimes longer. |
 | `/ping` | Replies "pong!", to check that chat works |
 | `/ip` | Shows the address the server sees you at |
 | `/version` | Shows the server's version |

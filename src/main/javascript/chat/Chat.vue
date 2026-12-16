@@ -29,7 +29,7 @@
     },
     computed: {
       ...mapState('nick', ['nick']),
-      ...mapState('telemetry', ['telemetryId']), // a random id this browser keeps; also our chat client id
+      ...mapState('telemetry', ['telemetryId']), // this tab's random id; also our chat client id
       ...mapState('chat', ['opened', 'sendQueue']),
       ...mapState('prefs', ['chatShownPref']),
       sendQueueState() { // watchable object to trigger changes to the list of queued messages

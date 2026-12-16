@@ -59,7 +59,7 @@ public class ChatClientHandler implements Handler<RoutingContext> {
     final UUID uuid = UUID.randomUUID();
     InetAddress source;
     String nickname;
-    /** Who holds nicks for this connection: the browser's client id, or this connection. */
+    /** Who holds nicks for this connection: the tab's client id, or this connection. */
     String owner;
   }
 
@@ -188,7 +188,7 @@ public class ChatClientHandler implements Handler<RoutingContext> {
   }
 
   /**
-   * Sets who holds nicks for this connection: the browser's client id when it sends a valid
+   * Sets who holds nicks for this connection: the tab's client id when it sends a valid
    * one, else the connection itself. Counts the connection for that holder.
    */
   private void bindOwner(ClientInfo info, String clientId) {
