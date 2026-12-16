@@ -107,7 +107,8 @@ On the **Jobs** tab:
 
 The built-in jobs come back at the next start if you delete them.
 
-The server runs at most four jobs at once. ChatEnable counts as running for as long as chat stays on, StreamPlay for
+The server runs at most four jobs at once, unless you raise
+[`schedulerThreads`](installing.md#scheduler). ChatEnable counts as running for as long as chat stays on, StreamPlay for
 as long as its film does, and a script while it is waiting, so leave room for the rest.
 
 ### Trying again after a failure

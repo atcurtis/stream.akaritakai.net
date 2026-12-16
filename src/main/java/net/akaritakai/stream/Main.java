@@ -403,7 +403,7 @@ public class Main {
         ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
         mBeanServer.registerMBean(scriptManager, scriptManagerName);
 
-        ScheduleManager scheduleManager = new ScheduleManager(startTimer);
+        ScheduleManager scheduleManager = new ScheduleManager(startTimer, config);
         mBeanServer.registerMBean(scheduleManager, scheduleManagerName);
 
         CheckAuth auth = new CheckAuthImpl(opt.apiKey);
