@@ -44,7 +44,7 @@
         </div>
         <div class="form-group">
           <label for="startStartAt" class="form-label">Start At</label>
-          <input v-model="form.start.startAt" type="text" class="form-control max50w" id="startStartAt" placeholder="(Optional) The time to start at, such as 15:45 or 3:45 pm">
+          <input v-model="form.start.startAt" type="text" class="form-control max50w" id="startStartAt" placeholder="(Optional) The time to start at as [hh:mm], 24-hour (e.g. 15:45)">
         </div>
         <div class="form-group">
           <label for="startDelay" class="form-label">Delay</label>
@@ -84,7 +84,7 @@
         </div>
         <div class="form-group">
           <label for="resumeStartAt" class="form-label">Start At</label>
-          <input v-model="form.resume.startAt" type="text" class="form-control max50w" id="resumeStartAt" placeholder="(Optional) The time to start at, such as 15:45 or 3:45 pm">
+          <input v-model="form.resume.startAt" type="text" class="form-control max50w" id="resumeStartAt" placeholder="(Optional) The time to start at as [hh:mm], 24-hour (e.g. 15:45)">
         </div>
         <div class="form-group">
           <label for="resumeDelay" class="form-label">Delay</label>
