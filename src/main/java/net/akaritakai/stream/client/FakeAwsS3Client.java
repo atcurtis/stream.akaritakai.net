@@ -88,7 +88,7 @@ public class FakeAwsS3Client extends AwsS3Client {
               boolean nameMatch = matcher.test(name);
               getMetadata(name)
                       .onSuccess(metadata -> {
-                        if (!nameMatch && !matcher.test(metadata.getName())) {
+                        if (!nameMatch && !nameMatches(matcher, metadata)) {
                           processNext();
                         } else {
                           list.add(makeStreamEntry(name, metadata));
@@ -101,6 +101,9 @@ public class FakeAwsS3Client extends AwsS3Client {
                       })
                       .onFailure(ex -> {
                         if (ex instanceof NoSuchFileException) {
+                          processNext();
+                        } else if (ex instanceof IOException) { // malformed JSON included
+                          logSkipped(name, ex);
                           processNext();
                         } else {
                           fail(ex);

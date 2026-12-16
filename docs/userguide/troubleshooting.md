@@ -22,8 +22,7 @@ Start with the server log: on the dashboard's **Server Log** tab, or in the term
 | "Unauthorized", and empty tabs | Wrong API key. Press **Reset API Key** on the Actions tab. |
 | Start Stream is stuck on "Starting..." | Reload the page and leave **Start At** empty; it doesn't work in this version. |
 | "already running" | Stop the current film first. |
-| A film isn't in the list | It needs a folder in `mediaRootDir` with a `metadata.json` in it. The list shows 15 at most, so search for it. |
-| The whole list is empty | One broken `metadata.json` is enough to cause this. Check the newest for a missing comma or an unknown field. |
+| A film isn't in the list | It needs a folder in `mediaRootDir` with a `metadata.json` in it. If that file can't be read, the film is left out, and the server log says why, such as a missing comma or an unknown field. The list shows 15 at most, so search for it. |
 | It works directly but not through the proxy | The [proxy's rules](installing.md#behind-a-reverse-proxy). |
 
 ## Watching

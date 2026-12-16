@@ -14,6 +14,8 @@ import com.amazonaws.services.s3.model.ObjectListing;
 import com.amazonaws.services.s3.model.S3Object;
 import com.amazonaws.services.s3.model.S3ObjectInputStream;
 import com.amazonaws.services.s3.model.S3ObjectSummary;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.vertx.core.*;
 import net.akaritakai.stream.config.ConfigData;
@@ -38,6 +40,12 @@ public class AwsS3Client {
     _bucketName = config.getAwsBucketName();
   }
 
+  AwsS3Client(Vertx vertx, AmazonS3 client, String bucketName) {
+    _vertx = vertx;
+    _client = client;
+    _bucketName = bucketName;
+  }
+
   private static AmazonS3 buildAwsClient(ConfigData config) {
     if (config.isDevelopment() || !config.isAwsDirectory()) {
       return null; // We won't build the S3 client for dev usage
@@ -56,6 +64,9 @@ public class AwsS3Client {
     getFileData(getMetadataFilePath(name)).onFailure(promise::fail).onSuccess(data -> {
       try {
         StreamMetadata result = OBJECT_MAPPER.readValue(data, StreamMetadata.class);
+        if (result == null) {
+          throw new JsonMappingException(null, "it is null");
+        }
         promise.complete(result);
       } catch (Exception e) {
         if (!promise.tryFail(e)) {
@@ -99,6 +110,17 @@ public class AwsS3Client {
             .build();
   }
 
+  /** Whether a media item's own name is wanted. Its metadata may not have one. */
+  protected static boolean nameMatches(Predicate<String> matcher, StreamMetadata metadata) {
+    return metadata.getName() != null && matcher.test(metadata.getName());
+  }
+
+  /** Says why a media item is left out of the list, so that one mistake doesn't hide the others. */
+  protected static void logSkipped(String name, Throwable ex) {
+    LOG.warn("Leaving {} out of the media list: can't read its metadata.json: {}", name,
+            ex instanceof JsonProcessingException json ? json.getOriginalMessage() : ex.toString());
+  }
+
   public Future<List<StreamEntry>> listMetadataNames(Predicate<String> matcher, int limit) {
     Promise<List<StreamEntry>> promise = Promise.promise();
     _vertx.runOnContext(event -> {
@@ -116,7 +138,7 @@ public class AwsS3Client {
               boolean nameMatch = matcher.test(name);
               getMetadata(name)
                       .onSuccess(metadata -> {
-                        if (!nameMatch && !matcher.test(metadata.getName())) {
+                        if (!nameMatch && !nameMatches(matcher, metadata)) {
                           processNext();
                         } else {
                           list.add(makeStreamEntry(name, metadata));
@@ -127,7 +149,14 @@ public class AwsS3Client {
                           }
                         }
                       })
-                      .onFailure(promise::fail);
+                      .onFailure(ex -> {
+                        if (ex instanceof JsonProcessingException) {
+                          logSkipped(name, ex);
+                          processNext();
+                        } else {
+                          promise.fail(ex); // the bucket can't be read, so the rest would fail too
+                        }
+                      });
               return;
             }
           }
