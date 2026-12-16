@@ -16,13 +16,13 @@ again.
    - **Seek Time**: where in the film to begin, as seconds, `mm:ss` or `hh:mm:ss`.
    - **Delay**: how many seconds to wait. Viewers see a countdown, and their browsers load the beginning meanwhile,
      so a delay of 30 or more helps everyone start smoothly.
+   - **Start At**: the time of day to start, in your own time zone, such as `15:45` or `3:45 pm`. A time that has
+     passed today means tomorrow.
 4. Press **Start Stream**.
 
-> **Start At doesn't work in this version.** If you fill it in, Start Stream gets stuck on
-> "Starting..."; reload the page to recover. Use Delay, or [schedule the film](scheduling.md) for an exact time.
-
 While a film plays, **Pause Stream** stops it for everyone. **Resume Stream** continues from the same point, or from
-another **Seek Time**, and can have a Delay too. To skip within a film, pause it and resume with the seek time you want.
+another **Seek Time**, and can have a Delay or Start At too. To skip within a film, pause it and resume with the seek
+time you want.
 
 **Stop Stream** ends it. Otherwise a recorded film ends by itself. Only one film can play at a time, so stop one before
 starting the next.
