@@ -36,3 +36,48 @@ export function sampleDelay(count) {
 export function clockStepped(before, after) {
   return Math.abs((after.wall - before.wall) - (after.steady - before.steady)) > MAX_STEP_MS;
 }
+
+/**
+ * Keeps estimating how far ahead the server's clock is, calling onOffset after each answer. There is never more than
+ * one request in flight: the next is planned once the last is answered or fails.
+ * @param ask takes an AbortSignal, and resolves to the server's time or rejects
+ * @param readClocks reads this clock, as for clockStepped
+ * @return call this often. If this clock has changed, it gives up on any request in flight and asks afresh.
+ */
+export function followServerClock({ask, readClocks, onOffset, setTimer = (fn, ms) => setTimeout(fn, ms)}) {
+  let clocks = readClocks();
+  let samples = [];
+  let startAfresh = false;
+  let current = null; // the latest request; timers and answers of earlier ones are ignored
+
+  function request() {
+    const mine = current = new AbortController();
+    const sent = readClocks().wall;
+    ask(mine.signal).then(serverTime => {
+      if (mine === current) {
+        samples = addSample(startAfresh ? [] : samples, clockSample(sent, serverTime, readClocks().wall));
+        startAfresh = false;
+        onOffset(bestOffset(samples));
+      }
+    }).catch(() => {}).then(() => {
+      if (mine === current) {
+        setTimer(() => {
+          if (mine === current) {
+            request();
+          }
+        }, sampleDelay(startAfresh ? 0 : samples.length));
+      }
+    });
+  }
+
+  request();
+  return () => {
+    const read = readClocks();
+    if (clockStepped(clocks, read)) {
+      clocks = read;
+      startAfresh = true;
+      current.abort();
+      request();
+    }
+  };
+}

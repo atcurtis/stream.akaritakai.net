@@ -118,7 +118,7 @@
         'seekTime',
         'live'
       ]),
-      ...mapState('prefs', ['volumePref']),
+      ...mapState('prefs', ['volumePref', 'resyncPref']),
       ...mapGetters('time', ['now','offset'])
     },
     data() {
@@ -127,7 +127,8 @@
         state: 'STOPPED',
         userControllingVolume: false,
         loadFailed: false,
-        loadBegan: null
+        loadBegan: null,
+        placed: false // whether what we loaded has been put where the stream was
       }
     },
     watch: {
@@ -252,8 +253,8 @@
         });
 
         // Catch up if playback stalled for a while, or otherwise got out of place
-        const resyncCheck = new ResyncCheck();
-        this.resyncTimer = setInterval(() => this.resyncStream(resyncCheck), RESYNC_CHECK_MS);
+        this.resyncCheck = new ResyncCheck();
+        this.resyncTimer = setInterval(this.resyncStream, RESYNC_CHECK_MS);
       }
 
       // Handle iOS pausing the video when transitioning to/from fullscreen
@@ -311,6 +312,7 @@
     methods: {
       loadStream() {
         this.loadFailed = false;
+        this.placed = false;
         this.loadBegan = performance.now();
         this.player.error(null);
         this.player.src({
@@ -344,7 +346,12 @@
         });
       },
       onStreamPlaying() {
-        this.seekStream();
+        // Playing also resumes after interruptions, such as going full screen. A viewer who has turned off syncing
+        // then carries on from where they were.
+        if (this.resyncPref || !this.placed) {
+          this.seekStream();
+          this.placed = true;
+        }
         this.userControllingVolume = true;
         this.state = 'STARTED';
         this.reportQuality(); // a full buffer may not progress for a while
@@ -359,11 +366,15 @@
           }
         }
       },
-      resyncStream(resyncCheck) {
+      resyncStream() {
+        if (!this.resyncPref) {
+          this.resyncCheck = new ResyncCheck(); // if it is turned on again, don't wait because of earlier jumps
+          return;
+        }
         const player = this.player;
         const seekTime = this.streamPosition();
         const offset = playbackOffset(this.$store.state.stream, player.currentTime(), this.streamNow());
-        if (resyncCheck.shouldJump({
+        if (this.resyncCheck.shouldJump({
           offset,
           busy: this.state !== 'STARTED' || player.paused() || player.seeking()
             || player.readyState() < 3 // HAVE_FUTURE_DATA: it can't play on yet

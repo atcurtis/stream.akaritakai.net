@@ -8,7 +8,10 @@
           <g><path d="M4 16V4H2v12h2zM13 15l-1.5-1.5L14 11H6V9h8l-2.5-2.5L13 5l5 5-5 5z"/></g>
       </svg>
       <div class="text">Stream Chat</div>
-      <div class="padding"></div>
+      <label class="sync" title="Jump back in step when your video falls behind or gets ahead of everyone else's">
+        <input type="checkbox" v-model="resync">
+        Sync
+      </label>
     </div>
     <div id="chat-settings" v-if="enabled && nick && nick.length > 0">
         <span class="description">Your current nick is: </span>
@@ -31,7 +34,15 @@
     name: 'chat-header',
     computed: {
       ...mapState('nick', ['nick']),
-      ...mapState('chat', ['enabled'])
+      ...mapState('chat', ['enabled']),
+      resync: {
+        get() {
+          return this.$store.state.prefs.resyncPref;
+        },
+        set(value) {
+          this.$store.dispatch('prefs/setResyncPref', value);
+        }
+      }
     },
     methods: {
       editNick() {
@@ -77,6 +88,7 @@
     flex-direction: row;
     flex-wrap: nowrap;
     justify-content: space-between;
+    position: relative;
 
     border-bottom-color: rgb(39, 39, 40);
     border-bottom-style: solid;
@@ -102,16 +114,28 @@
       color: rgb(222, 222, 227);
       font-size: 12px;
       font-weight: 600;
+      left: 50%; // centered whatever is on either side
       line-height: 18px;
+      position: absolute;
       text-transform: uppercase;
+      top: 50%;
+      transform: translate(-50%, -50%);
     }
     // Right item
-    .padding {
-      height: 14px;
-      min-height: 10px;
-      min-width: 10px;
-      padding: 10px;
-      width: 14px;
+    .sync {
+      align-items: center;
+      color: rgb(222, 222, 227);
+      cursor: pointer;
+      display: inline-flex;
+      font-size: 12px;
+      padding: 0 10px;
+      input {
+        accent-color: rgb(145, 71, 255);
+        cursor: inherit;
+        height: 13px;
+        margin: 0 5px 0 0;
+        width: 13px;
+      }
     }
   }
 
