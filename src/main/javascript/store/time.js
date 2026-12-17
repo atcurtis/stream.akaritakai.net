@@ -1,8 +1,11 @@
 import axios from 'axios';
+import {addSample, bestOffset, clockSample} from '../clock.js';
+
+const SAMPLE_INTERVAL_MS = 5000;
 
 const state = {
   current: new Date().getTime(),
-  offsets: []
+  samples: []
 };
 
 const getters = {
@@ -10,15 +13,7 @@ const getters = {
     return state.current + getters.offset;
   },
   offset(state) {
-    if (state.offsets.length === 0) {
-      return 0;
-    }
-    const median = arr => {
-      const mid = Math.floor(arr.length / 2),
-        values = [...arr].sort((a, b) => a - b);
-      return arr.length % 2 !== 0 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
-    };
-    return median(state.offsets);
+    return bestOffset(state.samples);
   }
 }
 
@@ -26,11 +21,8 @@ const mutations = {
   updateTime(state) {
     state.current = new Date().getTime();
   },
-  updateOffset(state, offset) {
-    if (state.offsets.length > 10) {
-      state.offsets.shift();
-    }
-    state.offsets.push(offset);
+  addSample(state, sample) {
+    state.samples = addSample(state.samples, sample);
   }
 };
 
@@ -40,15 +32,12 @@ const actions = {
       commit('updateTime');
     }, 10);
     setInterval(() => {
-      const t0 = new Date().getTime();
-      axios.get('/time').then(response => {
-        const t1 = response.data;
-        const t2 = response.data;
-        const t3 = new Date().getTime();
-        const offset = ((t1 - t0) + (t2 - t3)) / 2;
-        commit('updateOffset', offset);
-      });
-    }, 5000);
+      const sent = new Date().getTime();
+      // An answer held up for longer would say little about the server's clock, and they would pile up
+      axios.get('/time', {timeout: SAMPLE_INTERVAL_MS}).then(response => {
+        commit('addSample', clockSample(sent, response.data, new Date().getTime()));
+      }).catch(() => {}); // try again next time
+    }, SAMPLE_INTERVAL_MS);
   }
 };
 

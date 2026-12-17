@@ -4,6 +4,10 @@
 const PRELOAD_LEAD_MS = 30_000;
 const PRELOAD_SPREAD_MS = 15_000;
 const STALLED_LOAD_MS = 10_000;
+const MAX_OFFSET_SECONDS = 2;
+const CHECKS_IN_A_ROW = 3;
+const MIN_RESYNC_WAIT_MS = 10_000;
+const MAX_RESYNC_WAIT_MS = 160_000;
 
 /**
  * How long before the start this viewer should begin preloading. It differs between viewers so that they don't all
@@ -48,4 +52,47 @@ export function playbackOffset(stream, position, at) {
     return null;
   }
   return position - expectedPosition(stream, at);
+}
+
+/**
+ * Decides when a viewer that is playing in the wrong place should jump to the right one. It has to be too far out for
+ * several checks in a row, so that a glitch doesn't interrupt it. Each jump that doesn't bring it back in sync, as on
+ * a slow connection that has to buffer again after every jump, doubles the wait before the next.
+ */
+export class ResyncCheck {
+  constructor() {
+    this.tooFarOut = 0;
+    this.inSync = 0;
+    this.waitMs = MIN_RESYNC_WAIT_MS;
+    this.nextJumpAt = -Infinity;
+  }
+
+  /**
+   * Call regularly.
+   * @param offset seconds ahead of (positive) or behind where it should be; null if there is nothing to compare
+   * @param busy whether it is buffering or seeking, and so can't be judged
+   * @param at the time now, in milliseconds, from a clock that only moves forwards
+   */
+  shouldJump({offset, busy, at}) {
+    if (busy || offset == null) {
+      this.tooFarOut = 0;
+      this.inSync = 0;
+      return false;
+    }
+    if (Math.abs(offset) <= MAX_OFFSET_SECONDS) {
+      this.tooFarOut = 0;
+      if (++this.inSync >= CHECKS_IN_A_ROW) {
+        this.waitMs = MIN_RESYNC_WAIT_MS;
+      }
+      return false;
+    }
+    this.inSync = 0;
+    if (++this.tooFarOut < CHECKS_IN_A_ROW || at < this.nextJumpAt) {
+      return false;
+    }
+    this.tooFarOut = 0;
+    this.nextJumpAt = at + this.waitMs;
+    this.waitMs = Math.min(this.waitMs * 2, MAX_RESYNC_WAIT_MS);
+    return true;
+  }
 }

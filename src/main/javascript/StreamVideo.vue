@@ -7,7 +7,7 @@
 <script>
   import {mapGetters, mapState} from 'vuex';
   import videojs from 'video.js/core'; // we only need the core library because we are not including http-streaming
-  import {expectedPosition, shouldReload} from './playback.js';
+  import {ResyncCheck, expectedPosition, playbackOffset, shouldReload} from './playback.js';
 
   // video.js's http-streaming library is awful and broken. Fun unfixed bugs include:
   // - Being unable to play UHD content (or content with HLS segments that are too big)
@@ -96,6 +96,7 @@
   }
 
   const MAX_START_DRIFT_SECONDS = 0.5;
+  const RESYNC_CHECK_MS = 1000;
 
   export default {
     name: 'stream-video',
@@ -249,6 +250,10 @@
             }
           }
         });
+
+        // Catch up if playback stalled for a while, or otherwise got out of place
+        const resyncCheck = new ResyncCheck();
+        this.resyncTimer = setInterval(() => this.resyncStream(resyncCheck), RESYNC_CHECK_MS);
       }
 
       // Handle iOS pausing the video when transitioning to/from fullscreen
@@ -287,6 +292,7 @@
     },
     beforeDestroy() {
       this.$root.$off('telemetry', this.reportQuality);
+      clearInterval(this.resyncTimer);
 
       // Stream is paused/stopped/not started yet, and our content is about to be disposed
 
@@ -353,8 +359,26 @@
           }
         }
       },
+      resyncStream(resyncCheck) {
+        const player = this.player;
+        const seekTime = this.streamPosition();
+        const offset = playbackOffset(this.$store.state.stream, player.currentTime(), this.streamNow());
+        if (resyncCheck.shouldJump({
+          offset,
+          busy: this.state !== 'STARTED' || player.paused() || player.seeking()
+            || player.readyState() < 3 // HAVE_FUTURE_DATA: it can't play on yet
+            || seekTime >= player.duration(), // the video is over, as the stream can outlast it by a few seconds
+          at: performance.now()
+        })) {
+          console.log("Resyncing: playback was " + offset.toFixed(1) + " s out");
+          player.currentTime(seekTime);
+        }
+      },
+      streamNow() {
+        return new Date().getTime() + this.offset;
+      },
       streamPosition() {
-        return expectedPosition(this.$store.state.stream, new Date().getTime() + this.offset);
+        return expectedPosition(this.$store.state.stream, this.streamNow());
       },
       reportQuality() {
         if (!this.started) {

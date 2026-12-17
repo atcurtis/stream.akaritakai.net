@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {choosePreloadLead, expectedPosition, isRunning, playbackOffset, shouldPreload, shouldReload} from '../../main/javascript/playback.js';
+import {ResyncCheck, choosePreloadLead, expectedPosition, isRunning, playbackOffset, shouldPreload, shouldReload} from '../../main/javascript/playback.js';
 
 const START = 1_000_000;
 const LEAD = 30_000;
@@ -78,4 +78,50 @@ test('thereIsNoOffsetWithoutAPositionToCompare', () => {
   assert.equal(playbackOffset({...recorded, status: 'PAUSE'}, 10, now), null);
   assert.equal(playbackOffset(recorded, 0, START - 1), null);
   assert.equal(playbackOffset(recorded, 60, START + 60_000), null);
+});
+
+/** Checks once a second from fromSec to toSec, and returns the seconds at which it said to jump. */
+function jumps(check, fromSec, toSec, reading) {
+  const jumped = [];
+  for (let sec = fromSec; sec <= toSec; sec++) {
+    if (check.shouldJump({busy: false, at: sec * 1000, ...reading(sec)})) {
+      jumped.push(sec);
+    }
+  }
+  return jumped;
+}
+
+test('resyncsAfterThreeChecksInARowTooFarOut', () => {
+  assert.deepEqual(jumps(new ResyncCheck(), 1, 3, () => ({offset: -20})), [3]);
+  assert.deepEqual(jumps(new ResyncCheck(), 1, 3, () => ({offset: 20})), [3]);
+});
+
+test('leavesSmallOffsetsAlone', () => {
+  assert.deepEqual(jumps(new ResyncCheck(), 1, 60, sec => ({offset: sec % 2 ? -2 : 2})), []);
+});
+
+test('aBriefGlitchDoesNotResync', () => {
+  assert.deepEqual(jumps(new ResyncCheck(), 1, 60, sec => ({offset: sec % 3 ? -20 : 0})), []);
+});
+
+test('doesNotResyncWithoutAnOffset', () => {
+  assert.deepEqual(jumps(new ResyncCheck(), 1, 60, () => ({offset: null})), []);
+});
+
+test('doesNotResyncWhileBufferingAndCountsAfreshAfterwards', () => {
+  const check = new ResyncCheck();
+  assert.deepEqual(jumps(check, 1, 2, () => ({offset: -20})), []);
+  assert.deepEqual(jumps(check, 3, 30, () => ({offset: -20, busy: true})), []);
+  assert.deepEqual(jumps(check, 31, 33, () => ({offset: -20})), [33]);
+});
+
+test('waitsLongerBetweenJumpsThatDoNotHelp', () => {
+  assert.deepEqual(jumps(new ResyncCheck(), 1, 400, () => ({offset: -20})), [3, 13, 33, 73, 153, 313]);
+});
+
+test('waitsTheShortestTimeAgainOnceBackInSync', () => {
+  const check = new ResyncCheck();
+  assert.deepEqual(jumps(check, 1, 33, () => ({offset: -20})), [3, 13, 33]);
+  assert.deepEqual(jumps(check, 34, 80, () => ({offset: 0})), []);
+  assert.deepEqual(jumps(check, 81, 100, () => ({offset: -20})), [83, 93]);
 });
