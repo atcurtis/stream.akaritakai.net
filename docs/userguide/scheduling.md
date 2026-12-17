@@ -108,6 +108,7 @@ Choose **On an event** to run a job each time one of these happens:
 | `Chat-Clear` | Chat is cleared, but left on | |
 | `Chat-Message` | A message is posted | `nick`, `message`, `type` (`TEXT` or `EMOJI`) and `source` (the sender's address, if it has one) |
 | `Server-Start` | The server has started | |
+| `Server-Shutdown` | The server is shutting down. Its job has about 5 seconds to finish. | |
 
 The stream's details are `status` (`ONLINE` or `PAUSE`), `live` (`true` or `false`), `mediaName` (the film's title),
 `playlist`, `startTime` and, for recordings, `endTime`, `mediaDuration` and `seekTime`. Times look like

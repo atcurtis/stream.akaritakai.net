@@ -45,7 +45,10 @@ import net.akaritakai.stream.log.DashboardLogAppender;
 import net.akaritakai.stream.log.LevelColourConverter;
 import net.akaritakai.stream.net.DataUrlStreamHandlerFactory;
 import net.akaritakai.stream.net.HttpsCertificate;
+import net.akaritakai.stream.scheduling.EventTriggers;
 import net.akaritakai.stream.scheduling.ScheduleManager;
+import net.akaritakai.stream.scheduling.ScheduleManagerMBean;
+import net.akaritakai.stream.scheduling.Utils;
 import net.akaritakai.stream.scheduling.StateStore;
 import net.akaritakai.stream.discord.DiscordManager;
 import net.akaritakai.stream.script.ScriptManager;
@@ -66,7 +69,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
-import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -340,6 +342,22 @@ public class Main {
                     LOG.error("Unhandled fsilure, {}", startTimer, throwable);
                 } else {
                     LOG.info("Shutdown, {}", startTimer);
+                    // Not registered if startup failed before the scheduler was made
+                    ScheduleManagerMBean scheduleManager =
+                            ManagementFactory.getPlatformMBeanServer().isRegistered(scheduleManagerName)
+                                    ? Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class) : null;
+                    if (scheduleManager != null) {
+                        try {
+                            scheduleManager.fireAutoEvent(EventTriggers.SERVER_SHUTDOWN, Map.of());
+                            Thread.sleep(500); // if there is a trigger, give it a moment to start
+                        } catch (RuntimeException ex) {
+                            // The shutdown actions below must still run
+                            LOG.warn("Could not fire the {} event", EventTriggers.SERVER_SHUTDOWN, ex);
+                        } catch (InterruptedException ex) {
+                            // Not re-interrupted: the shutdown actions below would stop waiting at once
+                            LOG.warn("Stopped waiting for the {} event's job to start", EventTriggers.SERVER_SHUTDOWN);
+                        }
+                    }
                 }
                 while (!shutdownActions.isEmpty()) {
                     ShutdownAction action = shutdownActions.pop();
@@ -646,8 +664,9 @@ public class Main {
                         return;
                     }
                     startTimer.touch("Startup completed");
+                    scheduleManager.fireAutoEvent(EventTriggers.SERVER_START, Map.of());
                     LOG.info("Trace {}", startTimer);
-                    vertx.executeBlocking(() -> databaseBackup.startupSucceeded())
+                    vertx.executeBlocking(databaseBackup::startupSucceeded)
                             .onFailure(ex -> LOG.warn("Could not check the database backup", ex));
                     exitCode = 0;
                 })

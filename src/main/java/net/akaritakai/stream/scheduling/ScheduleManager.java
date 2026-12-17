@@ -50,6 +50,8 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     private final Scheduler _scheduler;
 
     private static final int MIN_THREADS = 4;
+    /** How long shutting down waits for running jobs, such as the Server-Shutdown event's, to finish. */
+    private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(5);
 
     public ScheduleManager(TouchTimer timer, ConfigData config) throws Exception {
         LOG.debug("construction");
@@ -197,8 +199,8 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
     }
 
     @Override
-    public void fireEvent(String event, Map<String, String> details) {
-        EventTriggers.fire(_scheduler, event, details);
+    public void fireAutoEvent(String event, Map<String, String> details) {
+        EventTriggers.fireAutoTrigger(_scheduler, event, details);
     }
 
     @Override
@@ -321,19 +323,16 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
                 .finalFireTime(toInstant(trigger.getFinalFireTime()))
                 .misfireInstruction(trigger.getMisfireInstruction())
                 .state(state == null ? null : state.name());
-        if (trigger instanceof CronTrigger) {
-            CronTrigger cron = (CronTrigger) trigger;
+        if (trigger instanceof CronTrigger cron) {
             builder.scheduleType("CRON")
                     .cronExpression(cron.getCronExpression())
                     .timeZone(cron.getTimeZone() == null ? null : cron.getTimeZone().getID());
-        } else if (trigger instanceof SimpleTrigger) {
-            SimpleTrigger simple = (SimpleTrigger) trigger;
+        } else if (trigger instanceof SimpleTrigger simple) {
             builder.scheduleType("SIMPLE")
                     .repeatInterval(simple.getRepeatInterval())
                     .repeatCount(simple.getRepeatCount())
                     .timesTriggered(simple.getTimesTriggered());
-        } else if (trigger instanceof CalendarIntervalTrigger) {
-            CalendarIntervalTrigger calendar = (CalendarIntervalTrigger) trigger;
+        } else if (trigger instanceof CalendarIntervalTrigger calendar) {
             builder.scheduleType("CALENDAR")
                     .repeatIntervalValue(calendar.getRepeatInterval())
                     .repeatIntervalUnit(calendar.getRepeatIntervalUnit().name())
@@ -469,9 +468,24 @@ public class ScheduleManager extends NotificationBroadcasterSupport implements S
         Utils.set(_scheduler, DiscordManagerMBean.KEY, discordManagerName);
         Utils.set(_scheduler, Config.KEY, config);
         SchedulerEvents.GLOBAL.attach(_scheduler);
-        shutdownActions.add(_scheduler::shutdown);
+        shutdownActions.add(this::shutdown);
         _scheduler.start();
-        fireEvent(EventTriggers.SERVER_START, Map.of());
+    }
+
+    /** Lets running jobs finish, but waits for them no longer than {@link #SHUTDOWN_WAIT}. */
+    private void shutdown() throws InterruptedException {
+        Thread waiting = Thread.ofPlatform().daemon().name("scheduler-shutdown").start(() -> {
+            try {
+                _scheduler.shutdown(true);
+            } catch (SchedulerException ex) {
+                LOG.warn("Could not shut down the scheduler", ex);
+            }
+        });
+        waiting.join(SHUTDOWN_WAIT);
+        if (waiting.isAlive()) {
+            // Quartz ignores shutdown(false) while shutdown(true) is under way. The jobs end when the process exits.
+            LOG.warn("Jobs still running after {}; not waiting for them", SHUTDOWN_WAIT);
+        }
     }
 }
 

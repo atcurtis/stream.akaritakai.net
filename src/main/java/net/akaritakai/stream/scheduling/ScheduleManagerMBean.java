@@ -24,7 +24,7 @@ public interface ScheduleManagerMBean extends NotificationEmitter {
     void triggerIfExists(String message);
 
     /** Fires the trigger for an event, if there is one; see {@link EventTriggers}. */
-    void fireEvent(String event, Map<String, String> details);
+    void fireAutoEvent(String event, Map<String, String> details);
 
     StatusResponse getMetaData() throws SchedulerException;
 
