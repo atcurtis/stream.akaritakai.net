@@ -11,6 +11,11 @@ at the point everyone else has reached.
 You can change the volume, mute, and go full screen. The player remembers your volume. During a recorded
 film it also shows the title, the current position and the length.
 
+If your video falls more than 2 seconds behind everyone else's, because your connection stalled for example, it jumps
+to catch up and you miss that part. To carry on from where you were instead, clear the **Sync** box at the top right
+of the chat. Tick it again to catch up. Your browser remembers the choice. Reloading the page, or the host pausing
+and resuming, always brings you back in step.
+
 | You see | It means |
 |---|---|
 | Waiting for the stream to go live | Nothing is playing yet. Leave the page open; it starts by itself. |

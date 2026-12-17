@@ -26,13 +26,15 @@ const store = new Vuex.Store({
     createPersistedState({
       paths: [
         'prefs.volumePref',
-        'prefs.chatShownPref'
+        'prefs.chatShownPref',
+        'prefs.resyncPref'
       ]
     }),
     createMutationsSharer({
       predicate: [
         'prefs/setVolumePref',
-        'prefs/setChatShownPref'
+        'prefs/setChatShownPref',
+        'prefs/setResyncPref'
       ]
     })
   ]

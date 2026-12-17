@@ -67,6 +67,11 @@ Everyone's offset should be small and about the same. A slow connection to the s
 further behind than they are, usually by a fraction of a second. One viewer lagging, with a low bandwidth, has a slow
 connection; everyone lagging points to the server or its connection.
 
+A viewer that stays more than 2 seconds out, ahead or behind, jumps to where the stream should be after about
+3 seconds, skipping whatever it missed. It tries again if it falls behind again, but less and less often, so that a
+slow connection isn't kept jumping and buffering. A viewer can turn this off with the
+[Sync box](watching.md#the-video) above the chat, so a large steady offset may be their choice.
+
 If a viewer's reports stop, their position moves on for 3 seconds and then stands still. Someone who leaves stays on
 the Viewers tab for up to a minute.
 

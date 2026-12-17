@@ -1,24 +1,19 @@
 import axios from 'axios';
+import {followServerClock} from '../clock.js';
+
+const TIMEOUT_MS = 5000; // an answer that takes longer says little about the server's clock
 
 const state = {
   current: new Date().getTime(),
-  offsets: []
+  offset: 0
 };
 
 const getters = {
-  now(state, getters) {
-    return state.current + getters.offset;
+  now(state) {
+    return state.current + state.offset;
   },
   offset(state) {
-    if (state.offsets.length === 0) {
-      return 0;
-    }
-    const median = arr => {
-      const mid = Math.floor(arr.length / 2),
-        values = [...arr].sort((a, b) => a - b);
-      return arr.length % 2 !== 0 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
-    };
-    return median(state.offsets);
+    return state.offset;
   }
 }
 
@@ -27,28 +22,21 @@ const mutations = {
     state.current = new Date().getTime();
   },
   updateOffset(state, offset) {
-    if (state.offsets.length > 10) {
-      state.offsets.shift();
-    }
-    state.offsets.push(offset);
+    state.offset = offset;
   }
 };
 
 const actions = {
   start ({ commit }) {
+    const checkClock = followServerClock({
+      ask: signal => axios.get('/time', {timeout: TIMEOUT_MS, signal}).then(response => response.data),
+      readClocks: () => ({wall: new Date().getTime(), steady: performance.now()}),
+      onOffset: offset => commit('updateOffset', offset)
+    });
     setInterval(() => {
+      checkClock();
       commit('updateTime');
     }, 10);
-    setInterval(() => {
-      const t0 = new Date().getTime();
-      axios.get('/time').then(response => {
-        const t1 = response.data;
-        const t2 = response.data;
-        const t3 = new Date().getTime();
-        const offset = ((t1 - t0) + (t2 - t3)) / 2;
-        commit('updateOffset', offset);
-      });
-    }, 5000);
   }
 };
 
