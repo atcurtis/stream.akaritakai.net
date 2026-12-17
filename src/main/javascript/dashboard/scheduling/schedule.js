@@ -18,6 +18,7 @@ export const EVENTS = [
   {value: 'Chat-Clear', text: 'Chat is cleared'},
   {value: 'Chat-Message', text: 'A chat message is posted'},
   {value: 'Server-Start', text: 'The server has started'},
+  {value: 'Server-Shutdown', text: 'The server is shutting down'},
 ];
 
 function isEventTrigger(trigger) {

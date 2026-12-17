@@ -227,7 +227,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
       jobDataMap.put("message", request.getMessage());
       jobDataMap.put("source", Optional.ofNullable(request.getSource()).map(InetAddress::getHostAddress).orElse(null));
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .fireEvent(EventTriggers.CHAT_MESSAGE, jobDataMap);
+              .fireAutoEvent(EventTriggers.CHAT_MESSAGE, jobDataMap);
     }
   }
 
@@ -243,7 +243,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "disableChat", "History", ChatHistory.class.getName(), oldHistory, null);
       sendNotification(n);
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-                      .fireEvent(EventTriggers.CHAT_DISABLE, Map.of());
+                      .fireAutoEvent(EventTriggers.CHAT_DISABLE, Map.of());
     }
   }
 
@@ -260,7 +260,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "enableChat", "History", ChatHistory.class.getName(), oldHistory, newHistory);
       sendNotification(n);
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .fireEvent(EventTriggers.CHAT_ENABLE, Map.of());
+              .fireAutoEvent(EventTriggers.CHAT_ENABLE, Map.of());
     }
   }
 
@@ -277,7 +277,7 @@ public class ChatManager extends NotificationBroadcasterSupport implements ChatM
               "clearChat", "History", ChatHistory.class.getName(), oldHistory, newHistory);
       sendNotification(n);
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .fireEvent(EventTriggers.CHAT_CLEAR, Map.of());
+              .fireAutoEvent(EventTriggers.CHAT_CLEAR, Map.of());
     }
   }
 

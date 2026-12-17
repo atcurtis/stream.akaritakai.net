@@ -1,13 +1,11 @@
 package net.akaritakai.stream.streamer;
 
-import java.net.MalformedURLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -17,7 +15,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpClient;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.client.AwsS3Client;
 import net.akaritakai.stream.client.FakeAwsS3Client;
@@ -268,7 +265,7 @@ public class Streamer extends NotificationBroadcasterSupport implements Streamer
       jobDataMap.put("endTime", Optional.ofNullable(state.getEndTime()).map(Instant::toString).orElse(null));
       jobDataMap.put("seekTime", Optional.ofNullable(state.getSeekTime()).map(Duration::toString).orElse(null));
       Utils.beanProxy(scheduleManagerName, ScheduleManagerMBean.class)
-              .fireEvent(EventTriggers.STREAM_PREFIX + state.getStatus(), jobDataMap);
+              .fireAutoEvent(EventTriggers.STREAM_PREFIX + state.getStatus(), jobDataMap);
     }
   }
 

@@ -69,7 +69,7 @@ public class EventTriggersTest {
     }
 
     private void fire(Map<String, String> data) {
-        EventTriggers.fire(scheduler, key.getName(), data);
+        EventTriggers.fireAutoTrigger(scheduler, key.getName(), data);
     }
 
     private Map<String, Object> nextRun() throws Exception {
