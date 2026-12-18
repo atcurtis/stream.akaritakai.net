@@ -7,6 +7,7 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.handler.AbstractHandler;
+import net.akaritakai.stream.handler.Util;
 import net.akaritakai.stream.models.info.ServerStats;
 import net.akaritakai.stream.models.info.ServerStatusRequest;
 import org.apache.commons.lang3.Validate;
@@ -53,7 +54,7 @@ public class ServerStatusHandler extends AbstractHandler<ServerStatusRequest> {
         Runnable close = () -> {
             if (open.compareAndSet(true, false)) {
                 vertx.cancelTimer(timer[0]);
-                LOG.info("Server status listener from {} closed", httpRequest.remoteAddress());
+                LOG.info("Server status listener from {} closed", Util.describeClient(httpRequest));
             }
         };
         Runnable send = () -> {
@@ -74,7 +75,7 @@ public class ServerStatusHandler extends AbstractHandler<ServerStatusRequest> {
         };
         response.closeHandler(ignored -> close.run());
         response.exceptionHandler(ignored -> close.run());
-        LOG.info("Server status listener from {}", httpRequest.remoteAddress());
+        LOG.info("Server status listener from {}", Util.describeClient(httpRequest));
         send.run();
         if (open.get()) {
             timer[0] = vertx.setPeriodic(periodMs, ignored -> send.run());

@@ -422,6 +422,8 @@ public class Main {
 
         MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
 
+        net.akaritakai.stream.handler.Util.setTrustedProxies(config.getTrustedProxies());
+
         ScriptManager scriptManager = new ScriptManager(startTimer, config.getScriptFetch());
         mBeanServer.registerMBean(scriptManager, scriptManagerName);
 
