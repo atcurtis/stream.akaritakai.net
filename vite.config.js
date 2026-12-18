@@ -7,6 +7,14 @@ import { esbuildCommonjs } from '@originjs/vite-plugin-commonjs'
 import autoPreload from 'vite-plugin-auto-preload'
 //import vueDevTools from 'vite-plugin-vue-devtools'
 
+// The server fills placeholders such as ${viewerTitle:-Stream} in the pages from the config's pageText. The dev
+// server can't, so it shows each placeholder's default instead.
+const pageTextDefaults = {
+  name: 'page-text-defaults',
+  apply: 'serve',
+  transformIndexHtml: (html) => html.replace(/\$\{[A-Za-z0-9_.-]+:-([^}]*)\}/g, '$1')
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -18,7 +26,8 @@ export default defineConfig({
       start_url: '/index.html'
     }),
     vue(),
-    autoPreload()
+    autoPreload(),
+    pageTextDefaults
     //vueDevTools(),
   ],
   build: {

@@ -65,6 +65,9 @@ public class ConfigData {
   // and an empty list means there is no proxy
   List<String> trustedProxies;
 
+  // Text for the web pages' placeholders, such as viewerTitle and dashboardTitle; missing means the pages' defaults
+  Map<String, String> pageText;
+
   // How many jobs the scheduler runs at once; missing or less than 4 means 4
   Integer schedulerThreads;
 

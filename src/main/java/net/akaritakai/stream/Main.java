@@ -528,6 +528,7 @@ public class Main {
 
         Optional.of(new StaticResourceHandler(vertx.getOrCreateContext())
                         .setWebRoot(webRoot(config))
+                        .setPageText(config.getPageText())
                         .setCachingEnabled(true)
                         .setCacheEntryTimeout(TimeUnit.HOURS.toMillis(2))
                         .setMaxAgeSeconds(TimeUnit.HOURS.toSeconds(2))

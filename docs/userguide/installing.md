@@ -55,6 +55,7 @@ Include `index.html` in the address you give people: the bare address shows an e
 | `bindSsl` | same as `bind` | Address to listen on for HTTPS, if it should differ. See [HTTPS for others, HTTP for yourself](#https-for-others-http-for-yourself). |
 | `webRootDir` | `/webroot` | Where the web pages are inside the program. Leave it out, unless you serve them [from a CDN](#web-pages-from-a-cdn). |
 | `trustedProxies` | `["127.0.0.1", "::1"]` | The [reverse proxies](#behind-a-reverse-proxy) in front of the server, whose `X-Forwarded-For` header says who the viewer is. Each is an address, a range such as `10.0.0.0/8`, or a hostname, looked up when the server starts. `[]` means there is no proxy. |
+| `pageText` | none | Titles for the pages and text for other placeholders in them. See [Page titles](#page-titles). |
 | `logRequestInfo` | `false` | Logs every request with its headers. Useful when setting up a proxy. |
 | `development` | `false` | For working on the program: lets web pages from other sites read the server's responses, and always reads films from `mediaRootDir`. |
 
@@ -108,10 +109,22 @@ allow all of its subdomains, though not the domain itself.
 
 ## Page titles
 
-Browser tabs show "Vite App" for both the viewer page and the dashboard. To use your own titles, change the `<title>`
-line in `index.html` and `dashboard.html` in the source code, then
-[build the server](../../README.md#build-instructions). If you'd like better titles as standard, add a
-thumbs-up to [the issue](https://github.com/atcurtis/stream.akaritakai.net/issues/363).
+Browser tabs show "Stream" for the viewer page and "Stream dashboard" for the dashboard. To use your own, set
+`pageText`:
+
+```json
+"pageText": {
+  "viewerTitle": "Movie Night",
+  "dashboardTitle": "Movie Night dashboard"
+}
+```
+
+Restart the server after changing it. A browser that has the page cached can keep the old title for up to two hours.
+
+The pages hold placeholders such as `${viewerTitle:-Stream}`, where the text after `:-` is the default. If you
+[build the server](../../README.md#build-instructions) yourself, you can add placeholders of your own to
+`index.html` and `dashboard.html` and give them text in `pageText`. The text is shown as written: HTML in it is
+not interpreted.
 
 ## HTTPS
 
