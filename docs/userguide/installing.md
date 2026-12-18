@@ -54,6 +54,7 @@ Include `index.html` in the address you give people: the bare address shows an e
 | `bind` | `0.0.0.0` | Address to listen on. Use `127.0.0.1` when only a proxy on the same machine should connect. |
 | `bindSsl` | same as `bind` | Address to listen on for HTTPS, if it should differ. See [HTTPS for others, HTTP for yourself](#https-for-others-http-for-yourself). |
 | `webRootDir` | `/webroot` | Where the web pages are inside the program. Leave it out, unless you serve them [from a CDN](#web-pages-from-a-cdn). |
+| `trustedProxies` | `["127.0.0.1", "::1"]` | The [reverse proxies](#behind-a-reverse-proxy) in front of the server, whose `X-Forwarded-For` header says who the viewer is. Each is an address, a range such as `10.0.0.0/8`, or a hostname, looked up when the server starts. `[]` means there is no proxy. |
 | `logRequestInfo` | `false` | Logs every request with its headers. Useful when setting up a proxy. |
 | `development` | `false` | For working on the program: lets web pages from other sites read the server's responses, and always reads films from `mediaRootDir`. |
 
@@ -173,8 +174,13 @@ The proxy has to:
 
 - send `/` to `/index.html`;
 - pass WebSocket connections through for `/chat`, `/stream/status` and `/telemetry`;
-- add an `X-Forwarded-For` header, so that the server knows viewers' addresses. If the header lists more than one
-  address, the server uses the last but one.
+- add an `X-Forwarded-For` header, so that the server knows viewers' addresses. Apache does this by itself.
+
+The server believes `X-Forwarded-For` only from the addresses in `trustedProxies`, which by default is the same
+machine. It reads the header from the end, past each trusted proxy, so an address a viewer puts in the header
+themselves is never used. If the proxy runs on another machine, or there is more than one (a CDN in front of
+Apache, say), list them all. Ranges are written like `173.245.48.0/20`, the form CDNs publish theirs in. A
+`*.example.com` entry isn't accepted: a name can't be checked from an address.
 
 If your proxy lets through only listed addresses, these are the ones:
 

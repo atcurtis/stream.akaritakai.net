@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.ToString;
 import lombok.Value;
 
+import java.util.List;
 import java.util.Map;
 
 
@@ -58,6 +59,11 @@ public class ConfigData {
 
   // Sites scripts may fetch() from, and fetch's limits; missing means scripts may fetch nothing
   ScriptFetchConfig scriptFetch;
+
+  // Addresses of the reverse proxies in front of the server (addresses, ranges such as 10.0.0.0/8, or hostnames
+  // looked up at startup), whose X-Forwarded-For is followed to find the client; missing means 127.0.0.1 and ::1,
+  // and an empty list means there is no proxy
+  List<String> trustedProxies;
 
   // How many jobs the scheduler runs at once; missing or less than 4 means 4
   Integer schedulerThreads;
