@@ -1,6 +1,7 @@
 package net.akaritakai.stream.handler;
 
 import io.vertx.core.Context;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.core.MultiMap;
 import io.vertx.core.file.FileProps;
 import io.vertx.core.file.FileSystem;
@@ -20,6 +21,7 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.RuntimeMXBean;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.nio.charset.Charset;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,6 +46,12 @@ public class StaticResourceHandler implements StaticHandler {
     private String _defaultContentEncoding = Charset.defaultCharset().name();
     private Set<String> _compressedMediaTypes = Collections.emptySet();
     private Set<String> _compressedFileSuffixes = Collections.emptySet();
+    private PageText _pageText;
+    /** Web pages with their text filled in, by resource path: they are filled in once. */
+    private final ConcurrentMap<String, Page> _pages = new ConcurrentHashMap<>();
+
+    /** A filled-in web page; never older than the server, so new text gets past browsers' caches. */
+    private record Page(Buffer body, long lastModifiedTime) {}
 
     public StaticResourceHandler(Context context) {
         _context = context;
@@ -53,8 +61,15 @@ public class StaticResourceHandler implements StaticHandler {
         throw new UnsupportedOperationException();
     }
 
-    public StaticHandler setWebRoot(String webRoot) {
+    public StaticResourceHandler setWebRoot(String webRoot) {
         _webRoot = webRoot;
+        return this;
+    }
+
+    /** Fills the placeholders in {@code .html} files from the config's {@code pageText}; see {@link PageText}. */
+    public StaticResourceHandler setPageText(Map<String, String> pageText) {
+        _pageText = new PageText(pageText);
+        _pages.clear();
         return this;
     }
 
@@ -177,6 +192,10 @@ public class StaticResourceHandler implements StaticHandler {
      * @param props   file properties
      */
     private void writeCacheHeaders(HttpServerRequest request, FileProps props) {
+        writeCacheHeaders(request, props.lastModifiedTime());
+    }
+
+    private void writeCacheHeaders(HttpServerRequest request, long lastModifiedTime) {
 
         MultiMap headers = request.response().headers();
 
@@ -184,7 +203,7 @@ public class StaticResourceHandler implements StaticHandler {
             // We use cache-control and last-modified
             // We *do not use* etags and expires (since they do the same thing - redundant)
             Utils.addToMapIfAbsent(headers, HttpHeaders.CACHE_CONTROL, "public, immutable, max-age=" + _maxAgeSeconds);
-            Utils.addToMapIfAbsent(headers, HttpHeaders.LAST_MODIFIED, Utils.formatRFC1123DateTime(props.lastModifiedTime()));
+            Utils.addToMapIfAbsent(headers, HttpHeaders.LAST_MODIFIED, Utils.formatRFC1123DateTime(lastModifiedTime));
             // We send the vary header (for intermediate caches)
             // (assumes that most will turn on compression when using static handler)
             if (_sendVaryHeader && request.headers().contains(HttpHeaders.ACCEPT_ENCODING)) {
@@ -266,6 +285,10 @@ public class StaticResourceHandler implements StaticHandler {
         }
         try {
             URLConnection connection = url.openConnection();
+            if (_pageText != null && localFile.endsWith(".html")) {
+                sendPage(context, localFile, connection);
+                return;
+            }
             FileProps fprops = new UrlConnectionProps(connection);
 
             _propsMap.put(path, fprops);
@@ -282,6 +305,33 @@ public class StaticResourceHandler implements StaticHandler {
         }
     }
 
+
+    /** Sends a web page with its text filled in, whole: pages are small, so ranges are not offered. */
+    private void sendPage(RoutingContext context, String file, URLConnection connection) throws IOException {
+        Page page = _pages.get(file);
+        if (page == null) {
+            String html;
+            try (InputStream in = connection.getInputStream()) {
+                html = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            page = new Page(Buffer.buffer(_pageText.fill(html).getBytes(StandardCharsets.UTF_8)),
+                    Math.max(connection.getLastModified(), runtimeMXBean.getStartTime()));
+            _pages.putIfAbsent(file, page);
+        }
+        HttpServerResponse response = context.response();
+        if (Utils.fresh(context, Utils.secondsFactor(page.lastModifiedTime()))) {
+            response.setStatusCode(NOT_MODIFIED.code()).end();
+            return;
+        }
+        response.putHeader(HttpHeaders.CONTENT_TYPE, "text/html;charset=UTF-8");
+        response.putHeader(HttpHeaders.CONTENT_LENGTH, Integer.toString(page.body().length()));
+        writeCacheHeaders(context.request(), page.lastModifiedTime());
+        if (context.request().method() == HttpMethod.HEAD) {
+            response.end();
+        } else {
+            response.end(page.body());
+        }
+    }
 
     private String getFile(String path, RoutingContext context) {
         String file = _webRoot + Utils.pathOffset(path, context);
