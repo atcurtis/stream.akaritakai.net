@@ -7,6 +7,7 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.handler.AbstractHandler;
+import net.akaritakai.stream.handler.Util;
 import net.akaritakai.stream.models.quartz.request.SchedulerEventsRequest;
 import net.akaritakai.stream.scheduling.SchedulerEvents;
 import org.apache.commons.lang3.Validate;
@@ -52,7 +53,7 @@ public class SchedulerEventsHandler extends AbstractHandler<SchedulerEventsReque
         Runnable close = () -> {
             if (open.compareAndSet(true, false)) {
                 unsubscribe.get().run();
-                LOG.info("Scheduler event listener from {} closed", httpRequest.remoteAddress());
+                LOG.info("Scheduler event listener from {} closed", Util.describeClient(httpRequest));
             }
         };
         unsubscribe.set(events.subscribe(line -> context.runOnContext(ignored -> {
@@ -62,6 +63,6 @@ public class SchedulerEventsHandler extends AbstractHandler<SchedulerEventsReque
         })));
         response.closeHandler(ignored -> close.run());
         response.exceptionHandler(ignored -> close.run());
-        LOG.info("Scheduler event listener from {}", httpRequest.remoteAddress());
+        LOG.info("Scheduler event listener from {}", Util.describeClient(httpRequest));
     }
 }

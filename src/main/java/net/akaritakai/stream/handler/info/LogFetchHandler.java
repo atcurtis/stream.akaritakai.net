@@ -7,6 +7,7 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import net.akaritakai.stream.CheckAuth;
 import net.akaritakai.stream.handler.AbstractHandler;
+import net.akaritakai.stream.handler.Util;
 import net.akaritakai.stream.log.DashboardLogAppender;
 import net.akaritakai.stream.models.info.LogFetchRequest;
 import org.apache.commons.lang3.Validate;
@@ -68,7 +69,7 @@ public class LogFetchHandler extends AbstractHandler<LogFetchRequest>
                     response.end();
                 }
             });
-            LOG.debug("log listener from {}", httpRequest.remoteAddress());
+            LOG.debug("log listener from {}", Util.describeClient(httpRequest));
         } catch (Exception e) {
             handleFailure("Failed", response, e);
         }
