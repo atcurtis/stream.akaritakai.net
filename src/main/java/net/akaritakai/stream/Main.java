@@ -549,6 +549,7 @@ public class Main {
                 Optional.of(StaticHandler.create(FileSystemAccess.ROOT, config.getMediaRootDir())
                         .setCachingEnabled(true)
                         .setCacheEntryTimeout(TimeUnit.SECONDS.toMillis(10))
+                        .setFilesReadOnly(false) // or cached entries never time out
                         .setMaxAgeSeconds(2) // let us use 2 second segments
                         .setMaxCacheSize(32 * 1024 * 1024)
                         .setDirectoryListing(false)
